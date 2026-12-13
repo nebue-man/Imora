@@ -67,7 +67,7 @@ export default function HorizontalWorkSection() {
   }, [])
 
   return (
-    <section className="hwork" ref={sectionRef}>
+    <section id="work" className="hwork" ref={sectionRef}>
       <div className="hwork-inner" ref={innerRef}>
         <div className="hwork-lead">
           <h2>Selected work<br />&amp; explorations</h2>

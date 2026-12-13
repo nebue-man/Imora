@@ -1,9 +1,7 @@
 'use client'
-import { useState } from 'react'
 import dynamic from 'next/dynamic'
 import Preloader from '@/components/ui/Preloader'
 import Header from '@/components/shared/Header'
-import HeroSection from '@/components/photography/HeroSection'
 import StatementSection from '@/components/photography/StatementSection'
 import ValuesSection from '@/components/photography/ValuesSection'
 import MarqueeSection from '@/components/photography/MarqueeSection'
@@ -17,11 +15,6 @@ import FramesInMotionSection from '@/components/photography/FramesInMotionSectio
 import VideoSection from '@/components/photography/VideoSection'
 import CtaSection from '@/components/photography/CtaSection'
 import Footer from '@/components/shared/Footer'
-
-const HeroBg = dynamic(
-  () => import('@/components/photography/HeroBg'),
-  { ssr: false }
-)
 
 const StoneSection = dynamic(
   () => import('@/components/photography/StoneSection'),
@@ -37,27 +30,20 @@ const navItems = [
 ]
 
 export default function PhotographyPage() {
-  const [preloaderDone, setPreloaderDone] = useState(false)
-
   return (
     <>
-      <Preloader onComplete={() => setPreloaderDone(true)} />
+      <Preloader />
       <Header navItems={navItems} ctaLabel="Let's Talk" ctaHref="#contact" />
 
-      <div className="stage" id="zone3d">
-        <HeroBg preloaderDone={preloaderDone} />
-        <HeroSection />
+      <div className="page-solid">
+        <StoneSection />
+        <KeyFactsSection />
+        <HorizontalWorkSection />
         <StatementSection />
         <ValuesSection />
         <MarqueeSection />
-      </div>
-
-      <div className="page-solid">
         <AboutSection />
         <ServicesGridSection />
-        <KeyFactsSection />
-        <HorizontalWorkSection />
-        <StoneSection />
         <InclusionsSection />
         <TestimonialsSection />
         <FramesInMotionSection />
@@ -67,7 +53,7 @@ export default function PhotographyPage() {
           tagline="Photography and film for weddings, portraits, product, events and brands — based in India, shooting worldwide."
           colTwoTitle="Work"
           colTwoLinks={[
-            { label: 'What We Shoot', href: '#work' },
+            { label: 'What We Shoot', href: '#services-grid' },
             { label: 'Services', href: '#services' },
             { label: 'Videography', href: '#video' },
           ]}

@@ -11,7 +11,7 @@ const genres = [
 
 export default function ServicesGridSection() {
   return (
-    <section id="work" className="section-pad" style={{ background: 'var(--bg-alt)' }}>
+    <section id="services-grid"className="section-pad" style={{ background: 'var(--bg-alt)' }}>
       <div className="container">
         <div className="section-head">
           <div>
