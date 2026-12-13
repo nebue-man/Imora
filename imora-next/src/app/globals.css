@@ -288,11 +288,40 @@ nav a:hover{opacity:1;}
   .svc-card{width:min(29vw,300px);padding:18px 20px 20px;}
   .svc-card p{font-size:12.5px;}
 }
+/* Cards are links to each Service page. */
+a.svc-card{display:block;color:inherit;text-decoration:none;pointer-events:none;
+  transition:border-color .35s ease,background-color .35s ease;}
+a.svc-card:hover,a.svc-card:focus-visible{border-color:rgba(201,167,106,.6);background:rgba(14,13,16,.94);}
+a.svc-card:focus-visible{outline:2px solid var(--gold);outline-offset:3px;}
+.svc-card-go{display:inline-flex;gap:10px;margin-top:14px;font-size:10.5px;letter-spacing:.2em;
+  text-transform:uppercase;color:var(--gold);}
+.svc-card-go b{font-weight:400;transition:transform .35s ease;}
+a.svc-card:hover .svc-card-go b{transform:translateX(5px);}
+
 @media(max-width:900px){
-  .stone{height:230vh;}
-  /* too cramped on a phone — the full list sits directly below anyway */
-  .svc-card{display:none;}
+  .stone{height:300vh;}
   .stone-links{display:none;}
+  /* Phones: one column of compact cards between the header and the foot line,
+     sliding in one after another over the lens (same animation as desktop). */
+  .stone-sticky{--cards-top:88px;--cards-h:calc(100svh - 88px - 8vh - 40px);}
+  .svc-card{left:16px !important;right:16px !important;width:auto;z-index:4;
+    height:calc(var(--cards-h) / 6 - 8px);padding:10px 14px 10px 18px;overflow:hidden;
+    top:calc(var(--cards-top) + var(--cards-h) * var(--i) / 6) !important;}
+  .svc-card::before{top:10px;bottom:10px;}
+  .svc-card h4{font-size:16px;margin:0 0 4px;padding-bottom:4px;}
+  .svc-card p{font-size:11.5px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;
+    -webkit-box-orient:vertical;overflow:hidden;}
+  .svc-card-go{display:none;}
+  .c1{--i:0;} .c2{--i:1;} .c3{--i:2;} .c4{--i:3;} .c5{--i:4;} .c6{--i:5;}
+}
+
+/* Short phone screens (e.g. landscape): no room for descriptions, so each
+   card is just its title row, centred in its slot. */
+@media(max-width:900px) and (max-height:640px){
+  a.svc-card{display:flex;align-items:center;padding:4px 14px 4px 18px;}
+  .svc-card::before{top:6px;bottom:6px;}
+  .svc-card h4{width:100%;margin:0;padding:0;border-bottom:none;font-size:15px;}
+  .svc-card p{display:none;}
 }
 
 /* ---------- SERVICES ---------- */
@@ -676,6 +705,64 @@ footer{border-top:1px solid var(--line);padding:70px 0 40px;} /* taste-skill-ign
 .footer-col a{font-size:14px;color:var(--muted);transition:color .3s;}
 .footer-col a:hover{color:var(--cream);}
 .footer-bottom{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;padding-top:30px;font-size:12px;color:var(--muted);letter-spacing:0.05em;}
+
+/* ---------- SERVICE PAGES (/photography/[service]) ---------- */
+.sp-hero{position:relative;min-height:78svh;display:flex;align-items:flex-end;overflow:hidden;}
+.sp-hero-img{object-fit:cover;filter:grayscale(25%) brightness(.62);}
+.sp-hero-scrim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,5,6,.15) 0%,rgba(5,5,6,.35) 45%,var(--bg) 100%);}
+.sp-hero-in{position:relative;z-index:1;padding-top:140px;padding-bottom:9vh;width:100%;}
+.sp-back{display:inline-block;margin-bottom:28px;font-size:11.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);transition:color .3s;}
+.sp-back:hover{color:var(--cream);}
+.sp-hero h1{font-family:'Inter',sans-serif;font-weight:300;font-size:clamp(52px,9vw,128px);letter-spacing:-0.045em;line-height:.95;}
+.sp-hero p{margin-top:24px;max-width:560px;font-size:17px;line-height:1.65;color:rgba(244,237,227,.82);font-weight:300;}
+
+.sp-offers{border-top:1px solid var(--line);border-bottom:1px solid var(--line);}
+.sp-offers .container{display:flex;flex-wrap:wrap;gap:12px 40px;padding-top:22px;padding-bottom:22px;}
+.sp-offer{display:flex;gap:14px;align-items:baseline;font-size:13px;letter-spacing:.04em;}
+.sp-offer b{font-weight:500;color:var(--gold);text-transform:uppercase;letter-spacing:.14em;font-size:11.5px;}
+.sp-offer span{color:rgba(244,237,227,.8);}
+
+.sp-section{padding:110px 0 30px;}
+.sp-section:last-child{padding-bottom:120px;}
+.sp-head{display:flex;justify-content:space-between;align-items:flex-end;gap:30px;flex-wrap:wrap;margin-bottom:44px;}
+.sp-head h2{font-family:'Inter',sans-serif;font-weight:300;font-size:clamp(32px,4.2vw,54px);letter-spacing:-0.03em;}
+.sp-head p{max-width:360px;color:var(--muted);font-size:15px;line-height:1.7;}
+
+.sp-packages{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:22px;}
+.sp-package{display:flex;flex-direction:column;gap:18px;padding:30px 30px 28px;border:1px solid var(--line);
+  border-radius:6px;background:var(--bg-alt);}
+.sp-package-top{display:flex;justify-content:space-between;align-items:baseline;gap:16px;}
+.sp-package h3{font-family:'Inter',sans-serif;font-weight:400;font-size:28px;letter-spacing:-0.02em;}
+.sp-save{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);white-space:nowrap;}
+.sp-desc{color:rgba(244,237,227,.75);font-size:14.5px;line-height:1.6;}
+.sp-contents{list-style:none;display:grid;gap:9px;align-content:start;padding-top:16px;border-top:1px solid var(--line);flex:1;}
+.sp-contents li{font-size:14px;color:rgba(244,237,227,.9);padding-left:18px;position:relative;}
+.sp-contents li::before{content:'';position:absolute;left:0;top:.6em;width:7px;height:1px;background:var(--gold);}
+.sp-contents li.sp-incl{color:var(--muted);}
+
+.sp-price{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;font-family:'Inter',sans-serif;
+  font-size:22px;font-weight:400;letter-spacing:-0.01em;color:var(--cream);white-space:nowrap;}
+.sp-price s{font-size:14px;color:var(--muted);}
+.sp-price em{flex-basis:100%;font-style:normal;font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);}
+
+.sp-subs{list-style:none;border-top:1px solid var(--line);}
+.sp-sub{display:flex;justify-content:space-between;align-items:flex-start;gap:30px;padding:28px 0;border-bottom:1px solid var(--line);}
+.sp-sub h3{font-family:'Inter',sans-serif;font-weight:400;font-size:21px;letter-spacing:-0.01em;margin-bottom:8px;}
+.sp-sub .sp-price{justify-content:flex-end;text-align:right;}
+.sp-sub .sp-price em{text-align:right;}
+.sp-incls{margin-top:8px;font-size:13px;color:var(--muted);}
+.sp-note{margin-top:28px;font-size:13px;color:var(--muted);}
+
+@media(max-width:900px){
+  .sp-hero{min-height:70svh;}
+  .sp-hero-in{padding-left:16px;padding-right:16px;}
+  .sp-section .container,.sp-offers .container{padding-left:16px;padding-right:16px;}
+  .sp-section{padding-top:72px;}
+  .sp-packages{grid-template-columns:1fr;}
+  .sp-package{padding:24px 20px;}
+  .sp-sub{flex-direction:column;gap:14px;}
+  .sp-sub .sp-price,.sp-sub .sp-price em{justify-content:flex-start;text-align:left;}
+}
 
 /* ---------- REDUCED MOTION ---------- */
 body.no-motion .preloader{display:none !important;}

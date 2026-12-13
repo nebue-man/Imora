@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js'
 import Link from 'next/link'
+import { catalog } from '@/lib/services/catalog'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 
@@ -14,14 +15,14 @@ interface CharData {
   s: number
 }
 
-const SERVICES: { cls: string; title: string; desc: string }[] = [
-  { cls: 'c1', title: 'Wedding',     desc: 'Full-day coverage from getting-ready to reception, delivered as one considered, editorial story.' },
-  { cls: 'c2', title: 'Portrait',    desc: 'Individual, couple and family portraits shot on location or in studio, with a natural, unposed feel.' },
-  { cls: 'c3', title: 'Product',     desc: 'Clean, considered product sets built on controlled light and honest colour.' },
-  { cls: 'c4', title: 'Event',       desc: 'Live coverage of launches, functions and corporate days — unobtrusive, and delivered fast.' },
-  { cls: 'c5', title: 'Commercial',  desc: 'Campaign and brand imagery made to work across print, social and everything in between.' },
-  { cls: 'c6', title: 'Videography', desc: 'Films and motion work — wedding films, brand pieces and social cuts, shot and graded in house.' },
-]
+// Card text and links come from the Service catalog (one source of truth).
+// c1–c6 place the cards: two columns on desktop, one column on phones.
+const SERVICES = catalog.services.map((s, i) => ({
+  cls: `c${i + 1}`,
+  slug: s.slug,
+  title: s.name,
+  desc: s.summary,
+}))
 
 const ST_LINES = ['Wedding', 'Portrait', 'Product', 'Event', 'Commercial', 'Videography']
 
@@ -320,13 +321,22 @@ export default function StoneSection() {
         // Cards slide in
         const cardsIn = Math.min(Math.max((p - 0.50) / 0.28, 0), 1)
         const out = Math.min(Math.max((p - 0.94) / 0.06, 0), 1)
-        const cardCfg: [string, number][] = [['.c1', -1], ['.c4', 1], ['.c2', -1], ['.c5', 1], ['.c3', -1], ['.c6', 1]]
+        // Desktop: two columns, filled row by row. Phones: one column, top to bottom.
+        const cardCfg: [string, number][] = window.matchMedia('(max-width:900px)').matches
+          ? [['.c1', -1], ['.c2', 1], ['.c3', -1], ['.c4', 1], ['.c5', -1], ['.c6', 1]]
+          : [['.c1', -1], ['.c4', 1], ['.c2', -1], ['.c5', 1], ['.c3', -1], ['.c6', 1]]
         cardCfg.forEach(([cls, dir], i) => {
           const el = sticky.querySelector<HTMLElement>(cls)
           if (!el) return
           const t = Math.min(Math.max((cardsIn * 1.45) - i * 0.075, 0), 1)
           const e = 1 - Math.pow(1 - t, 3)
-          el.style.opacity = String(e * (1 - out))
+          const shown = e * (1 - out)
+          el.style.opacity = String(shown)
+          // Only clickable or focusable once mostly visible, so hidden cards
+          // can't be tapped or tabbed to by accident.
+          const live = shown > 0.6
+          el.style.pointerEvents = live ? 'auto' : 'none'
+          el.tabIndex = live ? 0 : -1
           el.style.transform = `translateX(${dir * (1 - e) * 42}vw)`
         })
       },
@@ -345,10 +355,11 @@ export default function StoneSection() {
       <div className="stone-sticky" ref={stickyRef}>
         <canvas className="stone-canvas" ref={canvasRef} />
         {SERVICES.map((s, i) => (
-          <div className={`svc-card ${s.cls}`} key={s.cls}>
+          <Link href={`/photography/${s.slug}`} className={`svc-card ${s.cls}`} key={s.cls} tabIndex={-1} aria-label={`${s.title}: see packages and prices`}>
             <h4>{s.title}<i>0{i + 1}</i></h4>
             <p>{s.desc}</p>
-          </div>
+            <span className="svc-card-go">Packages &amp; prices <b>&rarr;</b></span>
+          </Link>
         ))}
         <div className="stone-ui">
           <div className="stone-label">Our Services</div>

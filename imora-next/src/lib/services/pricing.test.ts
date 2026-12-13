@@ -1,0 +1,130 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { formatLKR, packageSavings, priceFor } from './pricing.ts'
+import type { Discount, Package, Priceable, SubService } from './types.ts'
+
+test('formatLKR shows the LKR label with thousands separators', () => {
+  assert.equal(formatLKR(250000), 'LKR 250,000')
+  assert.equal(formatLKR(1500), 'LKR 1,500')
+  assert.equal(formatLKR(0), 'LKR 0')
+})
+
+const sub = (id: string, service: SubService['service'], price: number): SubService => ({
+  id, service, name: id, description: '', inclusions: [], price, repeatable: true, visible: true,
+})
+const pkg = (price: number, items: Package['items'], service: Package['service'] = 'wedding'): Package => ({
+  id: 'p', service, name: 'p', description: '', items, inclusions: [], price, visible: true,
+})
+
+const subServices = [
+  sub('full-day', 'wedding', 180000),
+  sub('extra-hour', 'wedding', 15000),
+  sub('wedding-film', 'videography', 120000),
+]
+
+test('packageSavings is the items bought separately minus the package price, counting quantities and items from other Services', () => {
+  // 180,000 + 2 × 15,000 + 120,000 = 330,000 separately
+  const signature = pkg(300000, [
+    { subServiceId: 'full-day', quantity: 1 },
+    { subServiceId: 'extra-hour', quantity: 2 },
+    { subServiceId: 'wedding-film', quantity: 1 },
+  ])
+  assert.equal(packageSavings(signature, subServices), 30000)
+})
+
+test('packageSavings is 0 when the package is not cheaper than its items', () => {
+  const pricey = pkg(200000, [{ subServiceId: 'full-day', quantity: 1 }])
+  assert.equal(packageSavings(pricey, subServices), 0)
+})
+
+const discount = (over: Partial<Discount> & Pick<Discount, 'kind' | 'value' | 'target'>): Discount => ({
+  id: over.id ?? `${over.kind}-${over.value}`, name: over.name ?? 'Offer', visible: true, ...over,
+})
+const asSub = (s: SubService): Priceable => ({ kind: 'subService', ...s })
+const asPkg = (p: Package): Priceable => ({ kind: 'package', ...p })
+const TODAY = '2027-03-15'
+
+test('priceFor applies a Service-wide percentage Discount to that Service only', () => {
+  const earlyBird = discount({ kind: 'percent', value: 10, target: { type: 'service', service: 'wedding' } })
+  const fullDay = asSub(sub('full-day', 'wedding', 180000))
+  const film = asSub(sub('wedding-film', 'videography', 120000))
+
+  const a = priceFor(fullDay, [earlyBird], TODAY)
+  assert.equal(a.original, 180000)
+  assert.equal(a.final, 162000)
+  assert.equal(a.discount?.id, earlyBird.id)
+
+  const b = priceFor(film, [earlyBird], TODAY)
+  assert.equal(b.final, 120000)
+  assert.equal(b.discount, null)
+})
+
+test('priceFor applies a fixed-amount Discount only to the Sub-services or Packages it names', () => {
+  const offHour = discount({ kind: 'amount', value: 5000, target: { type: 'subServices', ids: ['extra-hour'] } })
+  const offSignature = discount({ kind: 'amount', value: 20000, target: { type: 'packages', ids: ['signature'] } })
+  const all = [offHour, offSignature]
+
+  assert.equal(priceFor(asSub(sub('extra-hour', 'wedding', 15000)), all, TODAY).final, 10000)
+  assert.equal(priceFor(asSub(sub('full-day', 'wedding', 180000)), all, TODAY).final, 180000)
+  assert.equal(priceFor(asPkg({ ...pkg(300000, []), id: 'signature' }), all, TODAY).final, 280000)
+  assert.equal(priceFor(asPkg({ ...pkg(200000, []), id: 'essentials' }), all, TODAY).final, 200000)
+})
+
+test('a Package follows the Service page it is on, even when it contains items from another Service', () => {
+  const weddingOffer = discount({ kind: 'percent', value: 10, target: { type: 'service', service: 'wedding' } })
+  const videoOffer = discount({ kind: 'percent', value: 50, target: { type: 'service', service: 'videography' } })
+  const signature = asPkg(pkg(300000, [{ subServiceId: 'wedding-film', quantity: 1 }], 'wedding'))
+
+  const r = priceFor(signature, [weddingOffer, videoOffer], TODAY)
+  assert.equal(r.final, 270000)
+  assert.equal(r.discount?.id, weddingOffer.id)
+})
+
+test('priceFor ignores Discounts that have not started, have ended, or are hidden; start and end days count', () => {
+  const target = { type: 'service', service: 'wedding' } as const
+  const fullDay = asSub(sub('full-day', 'wedding', 100000))
+  const finalWith = (d: Discount) => priceFor(fullDay, [d], TODAY).final
+
+  assert.equal(finalWith(discount({ kind: 'percent', value: 10, target, startsOn: '2027-03-16' })), 100000)
+  assert.equal(finalWith(discount({ kind: 'percent', value: 10, target, endsOn: '2027-03-14' })), 100000)
+  assert.equal(finalWith(discount({ kind: 'percent', value: 10, target, visible: false })), 100000)
+
+  assert.equal(finalWith(discount({ kind: 'percent', value: 10, target, startsOn: TODAY })), 90000)
+  assert.equal(finalWith(discount({ kind: 'percent', value: 10, target, endsOn: TODAY })), 90000)
+  assert.equal(finalWith(discount({ kind: 'percent', value: 10, target, startsOn: '2027-01-01', endsOn: '2027-12-31' })), 90000)
+})
+
+test('priceFor uses only the single best Discount, never stacking them', () => {
+  const tenPercent = discount({ kind: 'percent', value: 10, target: { type: 'service', service: 'wedding' } })
+  const twentyThousand = discount({ kind: 'amount', value: 20000, target: { type: 'packages', ids: ['signature'] } })
+  const signature = asPkg({ ...pkg(300000, []), id: 'signature' })
+  const essentials = asPkg({ ...pkg(150000, []), id: 'signature' })
+
+  // 10% of 300,000 = 30,000 beats 20,000; stacking would give 250,000.
+  const big = priceFor(signature, [twentyThousand, tenPercent], TODAY)
+  assert.equal(big.final, 270000)
+  assert.equal(big.discount?.id, tenPercent.id)
+
+  // 10% of 150,000 = 15,000 loses to 20,000.
+  const small = priceFor(essentials, [tenPercent, twentyThousand], TODAY)
+  assert.equal(small.final, 130000)
+  assert.equal(small.discount?.id, twentyThousand.id)
+})
+
+test('priceFor never goes below zero', () => {
+  const huge = discount({ kind: 'amount', value: 50000, target: { type: 'subServices', ids: ['extra-hour'] } })
+  assert.equal(priceFor(asSub(sub('extra-hour', 'wedding', 15000)), [huge], TODAY).final, 0)
+})
+
+test('packageSavings compares the prices visitors actually see, after Discounts on both the Package and its items', () => {
+  const earlyBird = discount({ kind: 'percent', value: 10, target: { type: 'service', service: 'wedding' } })
+  const items = [sub('full-day', 'wedding', 185000), sub('pre-shoot', 'wedding', 55000), sub('wedding-film', 'videography', 120000)]
+  const essentials = pkg(220000, [{ subServiceId: 'full-day', quantity: 1 }, { subServiceId: 'pre-shoot', quantity: 1 }])
+  // Separately: 166,500 + 49,500 = 216,000. Package: 198,000. Saves 18,000.
+  assert.equal(packageSavings(essentials, items, [earlyBird], TODAY), 18000)
+
+  // An item from another Service keeps its own Service's price (no Wedding discount on the film).
+  const withFilm = pkg(300000, [{ subServiceId: 'pre-shoot', quantity: 1 }, { subServiceId: 'wedding-film', quantity: 1 }])
+  // Separately: 49,500 + 120,000 = 169,500. Package: 270,000. No saving.
+  assert.equal(packageSavings(withFilm, items, [earlyBird], TODAY), 0)
+})

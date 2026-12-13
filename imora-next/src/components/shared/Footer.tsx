@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { PHONE_DISPLAY, PHONE_NUMBER } from '@/lib/constants'
 
 interface FooterLink {
   label: string
@@ -41,7 +42,7 @@ export default function Footer({ tagline, colTwoTitle, colTwoLinks, copyright, s
             <h4>Contact</h4>
             <ul>
               <li><a href="mailto:hello@imora.studio">hello@imora.studio</a></li>
-              <li><a href="tel:+910000000000">+91 00000 00000</a></li>
+              <li><a href={`tel:+${PHONE_NUMBER}`}>{PHONE_DISPLAY}</a></li>
             </ul>
           </div>
         </div>

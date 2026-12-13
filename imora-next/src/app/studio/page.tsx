@@ -155,7 +155,7 @@ export default function StudioPage() {
         </section>
 
         <Footer
-          tagline="Studio services — a treated room for podcasts, interviews and long-form conversation. Based in India."
+          tagline="Studio services — a treated room for podcasts, interviews and long-form conversation. Based in Sri Lanka."
           colTwoTitle="Studio"
           colTwoLinks={[
             { label: 'The Room', href: '#room' },

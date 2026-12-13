@@ -33,7 +33,7 @@ export default function PhotographyPage() {
         <VideoSection />
         <CtaSection />
         <Footer
-          tagline="Photography and film for weddings, portraits, product, events and brands — based in India, shooting worldwide."
+          tagline="Photography and film for weddings, portraits, product, events and brands — based in Sri Lanka, shooting worldwide."
           colTwoTitle="Work"
           colTwoLinks={[
             { label: 'What We Shoot', href: '#work' },
