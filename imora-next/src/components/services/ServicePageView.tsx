@@ -1,7 +1,9 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import AddToBasket from '@/components/basket/AddToBasket'
-import { formatLKR, type Discount, type PriceResult, type ServicePageData } from '@/lib/services'
+import { formatLKR, type PriceResult } from '@/lib/services/pricing'
+import type { Discount } from '@/lib/services/types'
+import type { ServicePageData } from '@/lib/services'
 
 const dayLabel = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
 

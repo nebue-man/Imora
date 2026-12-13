@@ -1,12 +1,6 @@
 import type { Metadata } from 'next'
 import { Playfair_Display, Inter } from 'next/font/google'
 import './globals.css'
-import { LenisProvider } from '@/components/providers/LenisProvider'
-import NoiseOverlay from '@/components/ui/NoiseOverlay'
-import CustomCursor from '@/components/ui/CustomCursor'
-import WaFloat from '@/components/ui/WaFloat'
-import { BasketProvider } from '@/components/basket/BasketProvider'
-import Basket from '@/components/basket/Basket'
 
 const playfair = Playfair_Display({
   subsets: ['latin'],
@@ -29,20 +23,12 @@ export const metadata: Metadata = {
     'Imora — an independent studio in Sri Lanka. Photography and film for weddings, portraits, product, events and brands, plus a treated podcast studio for hire.',
 }
 
+// The page shell only. The public site's extras live in (site)/layout.tsx;
+// the Admin has its own plain layout in admin/layout.tsx.
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${playfair.variable} ${inter.variable}`}>
-      <body>
-        <LenisProvider>
-          <BasketProvider>
-            <NoiseOverlay />
-            <CustomCursor />
-            <WaFloat />
-            <Basket />
-            {children}
-          </BasketProvider>
-        </LenisProvider>
-      </body>
+      <body>{children}</body>
     </html>
   )
 }

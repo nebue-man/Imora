@@ -2,10 +2,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import { basketReducer, resolveBasket, type BasketAction, type BasketLine, type ResolvedBasket } from '@/lib/services/basket'
-import { catalog } from '@/lib/services/catalog'
-import { todayInColombo } from '@/lib/services'
+import { todayInColombo } from '@/lib/services/day'
+import type { Catalog } from '@/lib/services/types'
 
-// Stage 3: the catalog comes from the database instead of the placeholder file.
+const EMPTY: Catalog = { services: [], subServices: [], packages: [], discounts: [] }
 const STORAGE_KEY = 'imora-basket-v1'
 
 function parse(raw: string | null): BasketLine[] {
@@ -44,6 +44,8 @@ interface BasketContextValue {
   /** How many saved items were dropped because they're no longer offered. */
   droppedNote: number
   dismissDropped: () => void
+  /** False until the live catalog has arrived; prices aren't shown before then. */
+  ready: boolean
   isOpen: boolean
   open: () => void
   close: () => void
@@ -58,6 +60,24 @@ export function BasketProvider({ children }: { children: React.ReactNode }) {
   const [isOpen, setIsOpen] = useState(false)
   const pathname = usePathname()
   const [today, setToday] = useState(() => todayInColombo())
+  const [catalog, setCatalog] = useState<Catalog | null>(null)
+
+  // Fetch the live catalog on load and whenever the panel opens, so prices,
+  // hidden items and Discounts are current.
+  const refreshCatalog = useCallback(async () => {
+    try {
+      const res = await fetch('/api/catalog', { cache: 'no-store' })
+      if (res.ok) setCatalog(await res.json())
+    } catch {
+      /* offline: keep the last catalog we had */
+    }
+  }, [])
+  useEffect(() => {
+    refreshCatalog()
+  }, [refreshCatalog])
+  useEffect(() => {
+    if (isOpen) refreshCatalog()
+  }, [isOpen, refreshCatalog])
 
   // Re-check the date when the page changes, the panel opens, or the tab comes
   // back into view, so a Discount that ended overnight stops applying here too.
@@ -70,13 +90,24 @@ export function BasketProvider({ children }: { children: React.ReactNode }) {
     return () => document.removeEventListener('visibilitychange', onVisible)
   }, [])
 
-  // Load once, re-pricing against the current catalog and dropping anything no longer offered.
+  // Load the saved Basket once.
   useEffect(() => {
-    const resolved = resolveBasket(load(), catalog, todayInColombo())
-    if (resolved.dropped > 0) setDroppedNote(resolved.dropped)
-    dispatch({ type: 'replace', lines: resolved.lines })
+    dispatch({ type: 'replace', lines: load() })
     setLoaded(true)
   }, [])
+
+  // Once the live catalog is here (and whenever it refreshes), drop anything
+  // no longer offered. Never before it arrives, or a slow network would
+  // empty the Basket.
+  useEffect(() => {
+    if (!loaded || !catalog) return
+    const resolved = resolveBasket(state.lines, catalog, todayInColombo())
+    if (resolved.dropped > 0) {
+      setDroppedNote((n) => n + resolved.dropped)
+      dispatch({ type: 'replace', lines: resolved.lines })
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [catalog, loaded])
 
   // Another tab changed the Basket: take its version instead of overwriting it.
   useEffect(() => {
@@ -92,15 +123,16 @@ export function BasketProvider({ children }: { children: React.ReactNode }) {
     if (loaded) save(state.lines)
   }, [state.lines, loaded])
 
-  const basket = useMemo(() => resolveBasket(state.lines, catalog, today), [state.lines, today])
+  const basket = useMemo(() => resolveBasket(state.lines, catalog ?? EMPTY, today), [state.lines, catalog, today])
+  const ready = catalog !== null
 
   const open = useCallback(() => setIsOpen(true), [])
   const close = useCallback(() => setIsOpen(false), [])
   const dismissDropped = useCallback(() => setDroppedNote(0), [])
 
   const value = useMemo(
-    () => ({ lines: state.lines, basket, dispatch, droppedNote, dismissDropped, isOpen, open, close }),
-    [state.lines, basket, droppedNote, dismissDropped, isOpen, open, close],
+    () => ({ lines: state.lines, basket, dispatch, droppedNote, dismissDropped, ready, isOpen, open, close }),
+    [state.lines, basket, droppedNote, dismissDropped, ready, isOpen, open, close],
   )
   return <BasketContext.Provider value={value}>{children}</BasketContext.Provider>
 }

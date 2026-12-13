@@ -1,28 +1,16 @@
-// Read access to the Service catalog. Stage 3 swaps the source from the
-// placeholder file to the database; callers should not need to change.
-import { catalog } from './catalog.ts'
+// Read access to the Service catalog, loaded live from the database (repo.ts).
+import { loadCatalog } from './repo.ts'
 import { isActive, packageSavings, priceFor, type PriceResult } from './pricing.ts'
 import { SERVICE_SLUGS, type Day, type Discount, type Package, type Service, type ServiceSlug, type SubService } from './types.ts'
 
 export * from './types.ts'
 export { formatLKR, type PriceResult } from './pricing.ts'
 
-export function isServiceSlug(s: string): s is ServiceSlug {
-  return (SERVICE_SLUGS as readonly string[]).includes(s)
-}
-
-/** Today's date in Sri Lanka, which decides whether a Discount is active. */
-export function todayInColombo(now: Date = new Date()): Day {
-  // Built from parts rather than a locale's date pattern, which varies between browsers.
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'Asia/Colombo', year: 'numeric', month: '2-digit', day: '2-digit',
-  }).formatToParts(now)
-  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? ''
-  return `${get('year')}-${get('month')}-${get('day')}`
-}
+import { todayInColombo } from './day.ts'
+export { todayInColombo }
 
 export async function getServices(): Promise<Service[]> {
-  return catalog.services
+  return (await loadCatalog()).services
 }
 
 export interface PricedSubService extends SubService {
@@ -45,6 +33,7 @@ export interface ServicePageData {
 }
 
 export async function getServicePage(slug: ServiceSlug, today: Day = todayInColombo()): Promise<ServicePageData | null> {
+  const catalog = await loadCatalog()
   const service = catalog.services.find((s) => s.slug === slug)
   if (!service) return null
 

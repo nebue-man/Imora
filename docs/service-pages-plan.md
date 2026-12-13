@@ -50,3 +50,16 @@ It uses the same dark look, fonts and header as `/photography`.
 2. Basket and WhatsApp booking.
 3. Neon database and Admin; the placeholder data moves into the database. **Before this stage, the owner creates free Vercel and Neon accounts as `nebue-man`.**
 4. Hosting on Vercel, publishing automatically from `main`.
+
+## Stage 3 setup (one time, done by the owner and a developer)
+
+The site runs on the placeholder catalogue until `DATABASE_URL` is set; `/admin` shows "isn't connected yet" until then. In production a missing database is an error, so placeholder prices never go live.
+
+1. **Neon:** sign in at neon.tech as `nebue-man`, create a project (region: Singapore, the closest to Sri Lanka), open **Connect**, and copy the **pooled** connection string.
+2. **Vercel Blob:** sign in at vercel.com as `nebue-man`, go to **Storage → Create → Blob**, and copy `BLOB_READ_WRITE_TOKEN` from its **.env.local** tab. You only need this for photo uploads.
+3. In `imora-next/`, copy `.env.example` to `.env.local` and paste both values. Never commit `.env.local`; git ignores it.
+4. Run `npm run db:setup`. It creates the tables and, if they are empty, loads the placeholder catalogue.
+5. Run `npm run db:password -- owner@example.com` with the owner's real email. Pick a password of 12 or more characters. **Running the same command again resets the password.** It also unlocks the login and signs out every device.
+6. Restart `npm run dev` and sign in at `/admin/login`.
+
+When the schema in `src/lib/db/schema.ts` changes: run `npm run db:generate`, commit the new file in `drizzle/`, then run `npm run db:setup`.

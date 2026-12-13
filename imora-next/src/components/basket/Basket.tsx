@@ -7,9 +7,10 @@ import { useBasket } from './BasketProvider'
 
 /** The basket button (above the WhatsApp button) and the side panel it opens. */
 export default function Basket() {
-  const { basket, dispatch, droppedNote, dismissDropped, isOpen, open, close } = useBasket()
+  const { lines, basket, dispatch, droppedNote, dismissDropped, ready, isOpen, open, close } = useBasket()
   const panelRef = useRef<HTMLDivElement>(null)
-  const count = basket.items.reduce((n, i) => n + i.quantity, 0)
+  // Before live prices arrive, count the saved lines so the button doesn't flicker.
+  const count = ready ? basket.items.reduce((n, i) => n + i.quantity, 0) : lines.reduce((n, l) => n + l.quantity, 0)
 
   // While open: focus the panel, keep Tab inside it, close on Escape.
   // On close: hand focus back to whatever opened it.
@@ -80,7 +81,9 @@ export default function Basket() {
           </p>
         )}
 
-        {basket.items.length === 0 ? (
+        {!ready && lines.length > 0 ? (
+          <p className="bk-empty">Loading today’s prices…</p>
+        ) : basket.items.length === 0 ? (
           <p className="bk-empty">Nothing here yet. Add packages or services from any service page.</p>
         ) : (
           <>

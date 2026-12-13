@@ -11,6 +11,10 @@ export const SERVICE_SLUGS = [
 
 export type ServiceSlug = (typeof SERVICE_SLUGS)[number]
 
+export function isServiceSlug(s: string): s is ServiceSlug {
+  return (SERVICE_SLUGS as readonly string[]).includes(s)
+}
+
 /** A calendar day as 'YYYY-MM-DD'. */
 export type Day = string
 

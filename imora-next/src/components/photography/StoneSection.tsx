@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js'
 import Link from 'next/link'
-import { catalog } from '@/lib/services/catalog'
+import type { Service } from '@/lib/services/types'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 
@@ -15,18 +15,14 @@ interface CharData {
   s: number
 }
 
-// Card text and links come from the Service catalog (one source of truth).
-// c1–c6 place the cards: two columns on desktop, one column on phones.
-const SERVICES = catalog.services.map((s, i) => ({
-  cls: `c${i + 1}`,
-  slug: s.slug,
-  title: s.name,
-  desc: s.summary,
-}))
+export type ServiceCard = Pick<Service, 'slug' | 'name' | 'summary'>
 
 const ST_LINES = ['Wedding', 'Portrait', 'Product', 'Event', 'Commercial', 'Videography']
 
-export default function StoneSection() {
+// Card text and links come from the live Service catalog (passed in by the page).
+// c1–c6 place the cards: two columns on desktop, one column on phones.
+export default function StoneSection({ services }: { services: ServiceCard[] }) {
+  const SERVICES = services.map((s, i) => ({ cls: `c${i + 1}`, slug: s.slug, title: s.name, desc: s.summary }))
   const sectionRef = useRef<HTMLElement>(null)
   const stickyRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)

@@ -130,7 +130,7 @@ test('packageSavings compares the prices visitors actually see, after Discounts 
 })
 
 test('todayInColombo gives the Sri Lankan calendar day as YYYY-MM-DD, including just after midnight there', async () => {
-  const { todayInColombo } = await import('./index.ts')
+  const { todayInColombo } = await import('./day.ts')
   // 19:00 UTC on 13 Dec is 00:30 on 14 Dec in Colombo (UTC+5:30).
   assert.equal(todayInColombo(new Date('2026-12-13T19:00:00Z')), '2026-12-14')
   assert.equal(todayInColombo(new Date('2027-03-05T10:00:00Z')), '2027-03-05')
