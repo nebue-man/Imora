@@ -5,6 +5,8 @@ import { LenisProvider } from '@/components/providers/LenisProvider'
 import NoiseOverlay from '@/components/ui/NoiseOverlay'
 import CustomCursor from '@/components/ui/CustomCursor'
 import WaFloat from '@/components/ui/WaFloat'
+import { BasketProvider } from '@/components/basket/BasketProvider'
+import Basket from '@/components/basket/Basket'
 
 const playfair = Playfair_Display({
   subsets: ['latin'],
@@ -32,10 +34,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className={`${playfair.variable} ${inter.variable}`}>
       <body>
         <LenisProvider>
-          <NoiseOverlay />
-          <CustomCursor />
-          <WaFloat />
-          {children}
+          <BasketProvider>
+            <NoiseOverlay />
+            <CustomCursor />
+            <WaFloat />
+            <Basket />
+            {children}
+          </BasketProvider>
         </LenisProvider>
       </body>
     </html>

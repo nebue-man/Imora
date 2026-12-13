@@ -1,0 +1,118 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { basketReducer, bookingMessage, resolveBasket, type BasketState } from './basket.ts'
+import type { Catalog, SubService } from './types.ts'
+
+const empty: BasketState = { lines: [] }
+
+test('adding a repeatable Sub-service twice stacks its quantity; a one-off item or Package stays at 1', () => {
+  let s = basketReducer(empty, { type: 'add', kind: 'subService', id: 'extra-hour', repeatable: true })
+  s = basketReducer(s, { type: 'add', kind: 'subService', id: 'extra-hour', repeatable: true })
+  s = basketReducer(s, { type: 'add', kind: 'subService', id: 'full-day', repeatable: false })
+  s = basketReducer(s, { type: 'add', kind: 'subService', id: 'full-day', repeatable: false })
+  s = basketReducer(s, { type: 'add', kind: 'package', id: 'signature', repeatable: false })
+  s = basketReducer(s, { type: 'add', kind: 'package', id: 'signature', repeatable: false })
+
+  assert.deepEqual(s.lines, [
+    { kind: 'subService', id: 'extra-hour', quantity: 2 },
+    { kind: 'subService', id: 'full-day', quantity: 1 },
+    { kind: 'package', id: 'signature', quantity: 1 },
+  ])
+})
+
+test('quantity can be changed but never drops below 1; remove and clear take lines out', () => {
+  let s: BasketState = {
+    lines: [
+      { kind: 'subService', id: 'extra-hour', quantity: 2 },
+      { kind: 'package', id: 'signature', quantity: 1 },
+    ],
+  }
+  s = basketReducer(s, { type: 'setQuantity', kind: 'subService', id: 'extra-hour', quantity: 5 })
+  assert.equal(s.lines[0].quantity, 5)
+  s = basketReducer(s, { type: 'setQuantity', kind: 'subService', id: 'extra-hour', quantity: 0 })
+  assert.equal(s.lines[0].quantity, 1)
+
+  s = basketReducer(s, { type: 'remove', kind: 'package', id: 'signature' })
+  assert.deepEqual(s.lines, [{ kind: 'subService', id: 'extra-hour', quantity: 1 }])
+
+  s = basketReducer(s, { type: 'clear' })
+  assert.deepEqual(s.lines, [])
+})
+
+const sub = (id: string, price: number, over: Partial<SubService> = {}): SubService => ({
+  id, service: 'wedding', name: id, description: '', inclusions: [], price, repeatable: true, visible: true, ...over,
+})
+const catalog: Catalog = {
+  services: [
+    { slug: 'wedding', name: 'Wedding', summary: '', description: '', coverImage: '' },
+  ],
+  subServices: [
+    sub('extra-hour', 15000, { name: 'Extra hour of coverage' }),
+    sub('full-day', 185000, { name: 'Full-day wedding coverage', repeatable: false }),
+    sub('old-thing', 9000, { visible: false }),
+  ],
+  packages: [
+    { id: 'signature', service: 'wedding', name: 'Signature', description: '', items: [], inclusions: [], price: 420000, visible: true },
+  ],
+  discounts: [
+    { id: 'eb', name: 'Early-bird', kind: 'percent', value: 10, target: { type: 'packages', ids: ['signature'] }, endsOn: '2027-03-31', visible: true },
+  ],
+}
+
+test('resolveBasket prices lines at current prices and Discounts, and totals them', () => {
+  const r = resolveBasket(
+    [
+      { kind: 'package', id: 'signature', quantity: 1 },
+      { kind: 'subService', id: 'extra-hour', quantity: 2 },
+    ],
+    catalog,
+    '2027-03-15',
+  )
+  assert.equal(r.items[0].name, 'Signature Wedding package')
+  assert.equal(r.items[0].lineOriginal, 420000)
+  assert.equal(r.items[0].lineFinal, 378000)
+  assert.equal(r.items[0].discount?.name, 'Early-bird')
+  assert.equal(r.items[1].name, 'Extra hour of coverage')
+  assert.equal(r.items[1].lineFinal, 30000)
+  assert.equal(r.total, 408000)
+  assert.equal(r.dropped, 0)
+
+  // After the Discount ends, the same basket shows the full price.
+  assert.equal(resolveBasket([{ kind: 'package', id: 'signature', quantity: 1 }], catalog, '2027-04-01').total, 420000)
+})
+
+test('resolveBasket drops hidden or deleted items, counts them, and keeps one-off items at quantity 1', () => {
+  const r = resolveBasket(
+    [
+      { kind: 'subService', id: 'old-thing', quantity: 1 },
+      { kind: 'package', id: 'gone', quantity: 1 },
+      { kind: 'subService', id: 'full-day', quantity: 3 },
+    ],
+    catalog,
+    '2027-03-15',
+  )
+  assert.equal(r.dropped, 2)
+  assert.deepEqual(r.lines, [{ kind: 'subService', id: 'full-day', quantity: 1 }])
+  assert.equal(r.total, 185000)
+})
+
+test('bookingMessage lists each item with quantity and Discount, then the total and a date prompt', () => {
+  const r = resolveBasket(
+    [
+      { kind: 'package', id: 'signature', quantity: 1 },
+      { kind: 'subService', id: 'extra-hour', quantity: 2 },
+    ],
+    catalog,
+    '2027-03-15',
+  )
+  assert.equal(
+    bookingMessage(r),
+    [
+      "Hi Imora, I'd like to book:",
+      '• Signature Wedding package — LKR 420,000 (Early-bird −10%: LKR 378,000)',
+      '• Extra hour of coverage ×2 — LKR 30,000',
+      'Total: LKR 408,000',
+      'Preferred date: ___',
+    ].join('\n'),
+  )
+})

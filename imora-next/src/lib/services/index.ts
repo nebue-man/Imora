@@ -13,8 +13,12 @@ export function isServiceSlug(s: string): s is ServiceSlug {
 
 /** Today's date in Sri Lanka, which decides whether a Discount is active. */
 export function todayInColombo(now: Date = new Date()): Day {
-  // en-CA formats as YYYY-MM-DD.
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Colombo' }).format(now)
+  // Built from parts rather than a locale's date pattern, which varies between browsers.
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Colombo', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(now)
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? ''
+  return `${get('year')}-${get('month')}-${get('day')}`
 }
 
 export async function getServices(): Promise<Service[]> {

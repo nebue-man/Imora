@@ -1,5 +1,6 @@
 import Image from 'next/image'
 import Link from 'next/link'
+import AddToBasket from '@/components/basket/AddToBasket'
 import { formatLKR, type Discount, type PriceResult, type ServicePageData } from '@/lib/services'
 
 const dayLabel = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
@@ -70,7 +71,10 @@ export default function ServicePageView({ data }: { data: ServicePageData }) {
                     ))}
                     {p.inclusions.map((inc) => <li key={inc} className="sp-incl">{inc}</li>)}
                   </ul>
-                  <Price pricing={p.pricing} />
+                  <div className="sp-buy">
+                    <Price pricing={p.pricing} />
+                    <AddToBasket kind="package" id={p.id} name={`${p.name} ${service.name} package`} repeatable={false} />
+                  </div>
                 </article>
               ))}
             </div>
@@ -94,7 +98,10 @@ export default function ServicePageView({ data }: { data: ServicePageData }) {
                     <p className="sp-incls">Includes: {s.inclusions.join(' · ')}</p>
                   )}
                 </div>
-                <Price pricing={s.pricing} />
+                <div className="sp-buy">
+                  <Price pricing={s.pricing} />
+                  <AddToBasket kind="subService" id={s.id} name={s.name} repeatable={s.repeatable} />
+                </div>
               </li>
             ))}
           </ul>
