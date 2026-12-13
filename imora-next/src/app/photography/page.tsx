@@ -1,18 +1,16 @@
 'use client'
-import dynamic from 'next/dynamic'
 import Preloader from '@/components/ui/Preloader'
 import Header from '@/components/shared/Header'
+// Imported normally, not via next/dynamic: it's the first section and 340vh
+// tall, so it must be in the page before the pinned sections below it
+// (Selected work, Frames in Motion) measure their scroll positions.
+import StoneSection from '@/components/photography/StoneSection'
 import KeyFactsSection from '@/components/photography/KeyFactsSection'
 import HorizontalWorkSection from '@/components/photography/HorizontalWorkSection'
 import FramesInMotionSection from '@/components/photography/FramesInMotionSection'
 import VideoSection from '@/components/photography/VideoSection'
 import CtaSection from '@/components/photography/CtaSection'
 import Footer from '@/components/shared/Footer'
-
-const StoneSection = dynamic(
-  () => import('@/components/photography/StoneSection'),
-  { ssr: false }
-)
 
 const navItems = [
   { label: 'Work', href: '#work' },
