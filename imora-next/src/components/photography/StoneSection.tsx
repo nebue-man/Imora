@@ -359,9 +359,7 @@ export default function StoneSection() {
           </div>
           <div className="stone-foot">&#10022; Different disciplines. One standard of craft.</div>
           <div className="stone-links">
-            <Link href="#contact" className="stone-link">Start a Project <span>&rarr;</span></Link>
-            <Link href="#services-grid" className="stone-link">View services <span>&rarr;</span></Link>
-          </div>
+            <Link href="#contact" className="stone-link">Start a Project <span>&rarr;</span></Link>          </div>
         </div>
       </div>
     </section>
