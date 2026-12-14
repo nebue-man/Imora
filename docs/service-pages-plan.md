@@ -63,3 +63,12 @@ The site runs on the placeholder catalogue until `DATABASE_URL` is set; `/admin`
 6. Restart `npm run dev` and sign in at `/admin/login`.
 
 When the schema in `src/lib/db/schema.ts` changes: run `npm run db:generate`, commit the new file in `drizzle/`, then run `npm run db:setup`.
+
+## Stage 4 setup: hosting on Vercel (one time)
+
+1. In Vercel, click **Add New… → Project** and import the GitHub repo `nebue-man/Imora`. Set **Root Directory** to `imora-next`; Vercel detects Next.js by itself. Don't deploy yet.
+2. Open **Storage**. Connect `neon-canary-flask` to the new project for Production and Preview, without database branches. Then connect `imora-photos` the same way. This adds `DATABASE_URL` and `BLOB_READ_WRITE_TOKEN` to the project.
+3. Deploy. After that, every push to `main` publishes the site automatically.
+4. The live site and the computer share one database. Prices edited in the live `/admin` also show on `localhost`, and the other way round.
+
+Dependencies: Next.js is pinned to a patched release. `package.json` overrides `zod` (pulled in by `@vercel/blob`) to a fixed version. Run `npm audit --omit=dev` before each release.
