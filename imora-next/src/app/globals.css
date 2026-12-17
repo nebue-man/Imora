@@ -38,16 +38,27 @@ section{position:relative;}
   body:not(.no-motion){cursor:none;}
   body:not(.no-motion) a, body:not(.no-motion) button{cursor:none;}
 }
-.cursor-dot{position:fixed;top:0;left:0;width:6px;height:6px;background:var(--gold);border-radius:50%;pointer-events:none;z-index:9999;mix-blend-mode:difference;}
-.cursor-outline{
-  position:fixed;top:0;left:0;width:40px;height:40px;border:1px solid var(--cream);border-radius:50%;
-  pointer-events:none;z-index:9998;display:flex;align-items:center;justify-content:center;mix-blend-mode:difference;
-  transition:width .3s ease,height .3s ease,border-color .3s ease,background-color .3s ease;
+/* A 5px point and a 26px hairline ring. Over anything clickable the point
+   folds into the ring, which grows to 38px and turns gold; a press squeezes it.
+   Size changes use `scale`, because GSAP owns `transform` for position. */
+.cursor-dot,.cursor-ring{
+  position:fixed;top:0;left:0;border-radius:50%;pointer-events:none;
+  opacity:0;transition:opacity .25s ease,scale .3s cubic-bezier(.2,.7,.2,1),border-color .3s ease;
 }
-.cursor-outline.hover{width:92px;height:92px;background:rgba(244,237,227,0.08);border-color:var(--gold);}
-.cursor-label{opacity:0;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--cream);transition:opacity .3s ease;}
-.cursor-outline.hover .cursor-label{opacity:1;}
-@media(max-width:900px){.cursor-dot,.cursor-outline{display:none;}}
+.cursor-dot{width:5px;height:5px;background:var(--cream);z-index:9999;mix-blend-mode:difference;}
+.cursor-ring{width:26px;height:26px;border:1px solid rgba(244,237,227,.55);z-index:9998;mix-blend-mode:difference;}
+.cursor-in .cursor-dot,.cursor-in .cursor-ring{opacity:1;}
+.cursor-hover .cursor-dot{scale:0;}
+.cursor-hover .cursor-ring{scale:1.45;border-color:var(--gold);}
+.cursor-down .cursor-ring{scale:.8;}
+.cursor-hover.cursor-down .cursor-ring{scale:1.2;}
+.cursor-text .cursor-dot,.cursor-text .cursor-ring{opacity:0;}
+@media (pointer:fine){
+  html.cursor-text body:not(.no-motion) input,
+  html.cursor-text body:not(.no-motion) textarea{cursor:text;}
+}
+body.no-motion .cursor-dot,body.no-motion .cursor-ring{display:none;}
+@media(max-width:900px),(pointer:coarse){.cursor-dot,.cursor-ring{display:none;}}
 
 .noise-overlay{
   position:fixed;inset:0;z-index:9997;pointer-events:none;opacity:0.03;mix-blend-mode:overlay;

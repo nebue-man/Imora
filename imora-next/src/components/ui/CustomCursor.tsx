@@ -2,68 +2,65 @@
 import { useEffect } from 'react'
 import gsap from 'gsap'
 
+// Anything a visitor can click or open. Matched with closest(), so it also
+// covers elements rendered after mount (route changes, the basket drawer).
+const INTERACTIVE = 'a, button, [role="button"], label, select, .genre-card, .hwork-item, .btn, .service-row'
+
 export default function CustomCursor() {
   useEffect(() => {
     const dot = document.querySelector<HTMLElement>('.cursor-dot')
-    const outline = document.querySelector<HTMLElement>('.cursor-outline')
-    if (!dot || !outline) return
+    const ring = document.querySelector<HTMLElement>('.cursor-ring')
+    if (!dot || !ring) return
+    const root = document.documentElement
 
-    gsap.set([dot, outline], { xPercent: -50, yPercent: -50 })
-    const dotX = gsap.quickTo(dot, 'x', { duration: 0.12, ease: 'power3' })
-    const dotY = gsap.quickTo(dot, 'y', { duration: 0.12, ease: 'power3' })
-    const outX = gsap.quickTo(outline, 'x', { duration: 0.45, ease: 'power3' })
-    const outY = gsap.quickTo(outline, 'y', { duration: 0.45, ease: 'power3' })
+    gsap.set([dot, ring], { xPercent: -50, yPercent: -50 })
+    const dotX = gsap.quickTo(dot, 'x', { duration: 0.08, ease: 'power3' })
+    const dotY = gsap.quickTo(dot, 'y', { duration: 0.08, ease: 'power3' })
+    const ringX = gsap.quickTo(ring, 'x', { duration: 0.35, ease: 'power3' })
+    const ringY = gsap.quickTo(ring, 'y', { duration: 0.35, ease: 'power3' })
 
+    let seen = false
     const onMove = (e: MouseEvent) => {
+      if (!seen) {
+        // First move: jump into place instead of sliding in from the corner.
+        seen = true
+        gsap.set([dot, ring], { x: e.clientX, y: e.clientY })
+      }
+      root.classList.add('cursor-in')
       dotX(e.clientX); dotY(e.clientY)
-      outX(e.clientX); outY(e.clientY)
+      ringX(e.clientX); ringY(e.clientY)
     }
+    const onOver = (e: MouseEvent) => {
+      const t = e.target as Element | null
+      const hit = !!t?.closest?.(INTERACTIVE)
+      root.classList.toggle('cursor-hover', hit)
+      // Text fields keep the native caret.
+      root.classList.toggle('cursor-text', !!t?.closest?.('input, textarea, [contenteditable="true"]'))
+    }
+    const onLeave = () => root.classList.remove('cursor-in')
+    const onDown = () => root.classList.add('cursor-down')
+    const onUp = () => root.classList.remove('cursor-down')
+
     window.addEventListener('mousemove', onMove)
-
-    // Hover state on interactive elements
-    const hoverEls = document.querySelectorAll<HTMLElement>('a, .genre-card, .hwork-item, .btn, .service-row')
-    const onEnter = () => outline.classList.add('hover')
-    const onLeave = () => outline.classList.remove('hover')
-    hoverEls.forEach((el) => {
-      el.addEventListener('mouseenter', onEnter)
-      el.addEventListener('mouseleave', onLeave)
-    })
-
-    // Magnetic button effect on .btn elements
-    const setupMagnetic = () => {
-      document.querySelectorAll<HTMLElement>('.btn').forEach((btn) => {
-        const onBtnMove = (e: MouseEvent) => {
-          const r = btn.getBoundingClientRect()
-          gsap.to(btn, {
-            x: (e.clientX - r.left - r.width / 2) * 0.35,
-            y: (e.clientY - r.top - r.height / 2) * 0.35,
-            duration: 0.3,
-            ease: 'power2.out',
-          })
-        }
-        const onBtnLeave = () =>
-          gsap.to(btn, { x: 0, y: 0, duration: 0.6, ease: 'elastic.out(1,0.4)' })
-        btn.addEventListener('mousemove', onBtnMove)
-        btn.addEventListener('mouseleave', onBtnLeave)
-      })
-    }
-    setupMagnetic()
+    document.addEventListener('mouseover', onOver)
+    document.documentElement.addEventListener('mouseleave', onLeave)
+    window.addEventListener('mousedown', onDown)
+    window.addEventListener('mouseup', onUp)
 
     return () => {
       window.removeEventListener('mousemove', onMove)
-      hoverEls.forEach((el) => {
-        el.removeEventListener('mouseenter', onEnter)
-        el.removeEventListener('mouseleave', onLeave)
-      })
+      document.removeEventListener('mouseover', onOver)
+      document.documentElement.removeEventListener('mouseleave', onLeave)
+      window.removeEventListener('mousedown', onDown)
+      window.removeEventListener('mouseup', onUp)
+      root.classList.remove('cursor-in', 'cursor-hover', 'cursor-text', 'cursor-down')
     }
   }, [])
 
   return (
     <>
-      <div className="cursor-dot" />
-      <div className="cursor-outline">
-        <span className="cursor-label">View</span>
-      </div>
+      <div className="cursor-dot" aria-hidden="true" />
+      <div className="cursor-ring" aria-hidden="true" />
     </>
   )
 }
