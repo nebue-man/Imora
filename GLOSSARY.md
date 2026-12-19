@@ -2,11 +2,11 @@
 
 **Entry chooser** — The homepage. Two panels let a visitor pick a side: Photography & Videography, or Studio Services.
 
-**Photography side** — Everything Imora shoots for clients: wedding, portrait, product, event, commercial and videography work. Also called "Photography & Videography". Not the same as the Studio side.
+**Photography side** — Everything Imora produces for clients: the six **Services**. Also called "Photography & Videography". Not the same as the Studio side.
 
 **Studio side** — Imora's treated room, hired out for podcasts and long-form conversation ("Studio Hire"). It is a place clients book, not a service Imora shoots.
 
-**Service** — One of the six disciplines on the Photography side: Wedding, Portrait, Product, Event, Commercial, Videography.
+**Service** — One of the six disciplines on the Photography side: Photography Production, Video Production, Podcast & Audio Production, Post-Production, Social Media & Digital Marketing, Event & Live Production.
 
 **Service page** — A page for one Service. It lists that Service's Sub-services and Packages with their Prices.
 
@@ -18,16 +18,31 @@
 
 **Price** — A fixed amount in Sri Lankan rupees (LKR). There are no "from" or estimated prices.
 
-**Discount** — A named reduction that the shop owner sets up. It is either a percentage or a fixed LKR amount off, and it applies to a whole Service, chosen Sub-services or chosen Packages. It can have a start and end date, and it stops showing once it ends. Visitors see the original Price crossed out next to the reduced one.
+**Discount** — A named reduction that the shop owner sets up. It is either a percentage or a fixed LKR amount off, and it applies to everything (a sale for all customers, such as Black Friday), a whole Service, chosen Sub-services or chosen Packages. It is added to the **Basket** automatically. It can have a start and end date, and it stops showing once it ends. Visitors see the original Price crossed out next to the reduced one.
 
-**Basket** — The Sub-services and Packages a visitor has picked, possibly across several Services, before sending them as one Booking.
+**Basket** — The Sub-services and Packages a visitor has picked, possibly across several Services, before sending them as one Booking. It is the only checkout: it shows every Price, Discount and **Reward**, but nobody pays in it.
+_Avoid_: checkout, cart, bill
 
 **Shop owner** — The person at Imora who manages Sub-services, Packages, Prices and Discounts through the Admin.
 
 **Admin** — The private, login-only part of the website where the shop owner manages what appears on Service pages. Visitors never see it.
 
-**Booking** — A visitor's request for chosen Sub-services and/or Packages, sent to Imora over WhatsApp. The shop owner confirms dates and takes payment outside the website. A Booking is not a payment.
+**Booking** — A request for Imora's work, on either side, sent over WhatsApp. It is kept on record as Requested until the **Shop owner** marks it **Job done** or Cancelled. Payment happens outside the website: a Booking is not a payment.
+
+**Job done** — The **Shop owner**'s mark on a **Booking** saying the work was delivered. Only a Job done earns **Points**.
 
 **Services screen** — The first screen of the Photography side. It names all six Services in one large stack ("Different disciplines. One standard of craft.").
 
 **Selected work** — Finished client projects shown as case studies, such as "The Mehta Wedding". This is what "Work" means in the navigation. It is not the list of Services.
+
+## Members and Points
+
+**Member** — A customer who chose to join with an account. One email address and one phone number each belong to at most one Member. Booking without being a Member stays possible.
+_Avoid_: user, account holder
+
+**Points** — A **Member**'s balance, earned from **Job done** Bookings on either side and spent on **Rewards**. Points chosen for a Reward are held until that Booking is Job done or Cancelled, and held Points never expire.
+_Avoid_: royalty points, credits
+
+**Welcome reward** — **Points** a **Member** receives for joining. An email address or phone number earns it only once, ever, even after the account is deleted.
+
+**Reward** — A percentage off a future Booking that a **Member** gets for reaching a number of **Points**, for example 15% off at 10 Points. The **Shop owner** sets the numbers. Using one is the Member's choice: they can keep saving instead. Not the same as a **Discount**, which anyone can get.

@@ -1,0 +1,62 @@
+# Members, Points and Rewards — agreed plan
+
+Agreed with the project owner on 2026-12-19 in a grilling session. Terms are defined in `/GLOSSARY.md` (section "Members and Points"), and the sign-in decision is in `docs/adr/0002`.
+
+## Why
+
+All three goals count: more repeat customers, more word of mouth, and a list of customers who agreed to hear about offers. Referrals are **out of this phase**.
+
+## Rules
+
+### Members
+- Joining is optional. Anyone can still book over WhatsApp without an account.
+- Sign-in is email + password (Better Auth, ADR 0002). The site sends only two emails: confirm-email and reset-password (Resend).
+- One email and one phone number each belong to at most one Member.
+- Email changes need the new address confirmed. Phone changes go through the Shop owner in /admin, because the phone number ties Rewards to the real WhatsApp sender.
+- Sign-up has an **unticked** "Send me offers" box. The site gets a privacy page (Sri Lanka Personal Data Protection Act, No. 9 of 2022). Members can delete their own account.
+
+### Welcome reward
+- Placeholder: **2 Points**, added once the Member confirms their email.
+- One-way fingerprints of the email and phone of everyone who got a Welcome reward are kept after deletion, so rejoining gives no second Welcome reward. The privacy page says so.
+
+### Bookings
+- Pressing "Book on WhatsApp" saves a Booking: the items, the Prices and Discounts shown at that moment, any Reward picked, and the Member if signed in.
+- States: **Requested → Job done**, or **Cancelled**. Requested Bookings with no activity for **60 days** close themselves and release held Points.
+- The Shop owner can add Bookings by hand (all Studio Hire for now, and plain WhatsApp chats), and attach any Booking to a Member by searching their phone number.
+- Work marked Job done before someone joined earns no Points.
+
+### Points
+- Every Job done earns a placeholder **1 Point**. The owner can change the number on a single Booking when ticking Job done.
+- The owner can add or remove Points by hand, with a required note shown in the Member's history.
+- Points expire **12 months after the Member's last Job done** (placeholder). Held Points never expire.
+- Studio Hire follows exactly the same rules. Studio packages come in a later phase.
+
+### Rewards
+- The owner sets **several levels** (placeholders: 10 Points = 15% off, 20 Points = 25% off), each with a **maximum LKR off** (placeholder LKR 25,000).
+- Using a Reward is the Member's choice. In the Basket, a collapsed **"Use your Points"** section opens on click to show the Rewards they can use.
+- A picked Reward appears in the WhatsApp message. Its Points are **held**: spent when the Booking is Job done, released if Cancelled.
+- A Reward applies only when the Booking's WhatsApp number matches the Member's phone. The owner checks this when ticking Job done.
+- For Studio Bookings, the owner applies Rewards in /admin.
+
+### Discounts
+- A Discount can now target **everything** (a sale for all customers, such as Black Friday). It is set up in /admin and added to the Basket automatically, with the original Price crossed out.
+- Unchanged: when several Discounts fit an item, the **biggest wins** and they never add together.
+- A Reward applies **on top of** the discounted price, within its cap.
+
+### My account
+One page with: Points balance and expiry date, progress to the next Reward, Bookings and their states, Points history (earned, held, spent, expired, adjusted), profile (name, email, phone, offers box), and Delete my account.
+
+## Stages
+
+One commit per stage, previewed on `dev` before going live.
+
+1. **Members:** join, confirm email, sign in, reset password, privacy page, delete account, Welcome reward (with the fingerprints).
+2. **Booking records:** saved from the Basket, added by hand in /admin, linked by phone; Requested, Job done and Cancelled states; 60-day auto-close; Points on Job done; hand adjustments.
+3. **Rewards:** the "Use your Points" section in the Basket, held Points, levels and caps in /admin, and the everything-sale Discount.
+4. **Expiry:** Points expire 12 months after the last Job done; held Points are exempt.
+
+## Still needed from the owner
+
+- Real numbers for every placeholder: Welcome reward, Points per job, Reward levels and caps, expiry period.
+- A Resend account and a sending domain, for the two emails.
+- The privacy page's contact details.
