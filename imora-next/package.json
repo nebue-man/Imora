@@ -10,7 +10,8 @@
     "test": "node --test \"src/**/*.test.ts\"",
     "db:generate": "drizzle-kit generate",
     "db:setup": "node --env-file-if-exists=.env.local scripts/db.ts setup",
-    "db:password": "node --env-file-if-exists=.env.local scripts/db.ts password"
+    "db:password": "node --env-file-if-exists=.env.local scripts/db.ts password",
+    "db:replace-catalog": "node --env-file-if-exists=.env.local scripts/db.ts replace-catalog"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",

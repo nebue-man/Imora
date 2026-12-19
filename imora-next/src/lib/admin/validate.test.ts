@@ -12,13 +12,13 @@ test('parsePrice accepts whole LKR amounts above zero, with or without commas', 
 
 test('parseSubService returns a clean Sub-service, or a message per field', () => {
   const ok = parseSubService({
-    service: 'wedding', name: '  Extra hour  ', description: 'More time', inclusions: 'One\n\n Two \n',
+    service: 'photography', name: '  Extra hour  ', description: 'More time', inclusions: 'One\n\n Two \n',
     price: '15,000', repeatable: 'on', visible: 'on',
   })
   assert.deepEqual(ok, {
     ok: true,
     value: {
-      service: 'wedding', name: 'Extra hour', description: 'More time', inclusions: ['One', 'Two'],
+      service: 'photography', name: 'Extra hour', description: 'More time', inclusions: ['One', 'Two'],
       price: 15000, repeatable: true, visible: true,
     },
   })
@@ -30,27 +30,27 @@ test('parseSubService returns a clean Sub-service, or a message per field', () =
 
 test('parsePackage needs at least one item, whole quantities of 1 or more, and a price', () => {
   const ok = parsePackage({
-    service: 'wedding', name: 'Signature', description: '', inclusions: '', price: '420000', visible: 'on',
+    service: 'photography', name: 'Signature', description: '', inclusions: '', price: '420000', visible: 'on',
     items: [{ subServiceId: 'wed-full-day', quantity: '1' }, { subServiceId: 'vid-film', quantity: '2' }],
   })
   assert.equal(ok.ok, true)
   if (ok.ok) assert.deepEqual(ok.value.items, [{ subServiceId: 'wed-full-day', quantity: 1 }, { subServiceId: 'vid-film', quantity: 2 }])
 
-  const noItems = parsePackage({ service: 'wedding', name: 'X', description: '', inclusions: '', price: '100', items: [] })
+  const noItems = parsePackage({ service: 'photography', name: 'X', description: '', inclusions: '', price: '100', items: [] })
   assert.equal(noItems.ok, false)
   if (!noItems.ok) assert.ok(noItems.errors.items)
 
-  const badQty = parsePackage({ service: 'wedding', name: 'X', description: '', inclusions: '', price: '100', items: [{ subServiceId: 'a', quantity: '0' }] })
+  const badQty = parsePackage({ service: 'photography', name: 'X', description: '', inclusions: '', price: '100', items: [{ subServiceId: 'a', quantity: '0' }] })
   assert.equal(badQty.ok, false)
 })
 
 test('parseDiscount checks percent range, amount, target and that the end is not before the start', () => {
-  const base = { name: 'Early-bird', kind: 'percent', value: '10', targetType: 'service', targetService: 'wedding', visible: 'on' }
+  const base = { name: 'Early-bird', kind: 'percent', value: '10', targetType: 'service', targetService: 'photography', visible: 'on' }
   const ok = parseDiscount({ ...base, startsOn: '2027-01-01', endsOn: '2027-03-31' })
   assert.deepEqual(ok, {
     ok: true,
     value: {
-      name: 'Early-bird', kind: 'percent', value: 10, target: { type: 'service', service: 'wedding' },
+      name: 'Early-bird', kind: 'percent', value: 10, target: { type: 'service', service: 'photography' },
       startsOn: '2027-01-01', endsOn: '2027-03-31', visible: true,
     },
   })

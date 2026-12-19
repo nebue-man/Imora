@@ -1,12 +1,12 @@
 // Domain types for Service pages. Vocabulary follows /GLOSSARY.md.
 
 export const SERVICE_SLUGS = [
-  'wedding',
-  'portrait',
-  'product',
-  'event',
-  'commercial',
-  'videography',
+  'photography',
+  'video',
+  'podcast',
+  'post-production',
+  'social-media',
+  'live-events',
 ] as const
 
 export type ServiceSlug = (typeof SERVICE_SLUGS)[number]

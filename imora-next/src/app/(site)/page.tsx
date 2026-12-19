@@ -39,7 +39,7 @@ export default function HomePage() {
           <div className="pick-in">
             <h2>Photography<br />&amp; Videography</h2>
             <p>
-              Weddings, portraits, product, events, commercial work and film.
+              Photography, video, podcasts and audio, post-production, social media and live events.
               Made for clarity, patience and feeling.
             </p>
             <span className="pick-go">Enter <span>→</span></span>

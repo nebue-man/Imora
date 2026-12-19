@@ -17,7 +17,7 @@ interface CharData {
 
 export type ServiceCard = Pick<Service, 'slug' | 'name' | 'summary'>
 
-const ST_LINES = ['Wedding', 'Portrait', 'Product', 'Event', 'Commercial', 'Videography']
+const ST_LINES = ['Photography', 'Video', 'Podcast', 'Post-Production', 'Social Media', 'Live Events']
 
 // Card text and links come from the live Service catalog (passed in by the page).
 // c1–c6 place the cards: two columns on desktop, one column on phones.
@@ -41,7 +41,8 @@ export default function StoneSection({ services }: { services: ServiceCard[] }) 
     const chars: Array<HTMLElement & { __d: CharData }> = []
     typeEl.querySelectorAll<HTMLElement>('.st-line').forEach((line) => {
       const txt = line.textContent ?? ''
-      line.innerHTML = txt.split('').map((c) => `<b>${c}</b>`).join('')
+      // A plain space collapses inside an inline-block, so it becomes a no-break space.
+      line.innerHTML = txt.split('').map((c) => `<b>${c === ' ' ? '&nbsp;' : c}</b>`).join('')
       line.querySelectorAll<HTMLElement>('b').forEach((b) => {
         const el = b as HTMLElement & { __d: CharData }
         el.__d = {

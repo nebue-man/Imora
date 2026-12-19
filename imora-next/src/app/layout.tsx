@@ -20,7 +20,7 @@ const inter = Inter({
 export const metadata: Metadata = {
   title: 'Imora | Photography, Film & Studio Services',
   description:
-    'Imora — an independent studio in Sri Lanka. Photography and film for weddings, portraits, product, events and brands, plus a treated podcast studio for hire.',
+    'Imora — an independent studio in Sri Lanka. Photography, video, podcast and audio production, post-production, social media and live events, plus a treated podcast studio for hire.',
 }
 
 // The page shell only. The public site's extras live in (site)/layout.tsx;

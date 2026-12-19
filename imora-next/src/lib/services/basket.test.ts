@@ -40,11 +40,11 @@ test('quantity can be changed but never drops below 1; remove and clear take lin
 })
 
 const sub = (id: string, price: number, over: Partial<SubService> = {}): SubService => ({
-  id, service: 'wedding', name: id, description: '', inclusions: [], price, repeatable: true, visible: true, ...over,
+  id, service: 'photography', name: id, description: '', inclusions: [], price, repeatable: true, visible: true, ...over,
 })
 const catalog: Catalog = {
   services: [
-    { slug: 'wedding', name: 'Wedding', summary: '', description: '', coverImage: '' },
+    { slug: 'photography', name: 'Wedding', summary: '', description: '', coverImage: '' },
   ],
   subServices: [
     sub('extra-hour', 15000, { name: 'Extra hour of coverage' }),
@@ -52,7 +52,7 @@ const catalog: Catalog = {
     sub('old-thing', 9000, { visible: false }),
   ],
   packages: [
-    { id: 'signature', service: 'wedding', name: 'Signature', description: '', items: [], inclusions: [], price: 420000, visible: true },
+    { id: 'signature', service: 'photography', name: 'Signature', description: '', items: [], inclusions: [], price: 420000, visible: true },
   ],
   discounts: [
     { id: 'eb', name: 'Early-bird', kind: 'percent', value: 10, target: { type: 'packages', ids: ['signature'] }, endsOn: '2027-03-31', visible: true },

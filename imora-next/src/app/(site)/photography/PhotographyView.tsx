@@ -33,7 +33,7 @@ export default function PhotographyView({ services }: { services: ServiceCard[] 
         <VideoSection />
         <CtaSection />
         <Footer
-          tagline="Photography and film for weddings, portraits, product, events and brands — based in Sri Lanka, shooting worldwide."
+          tagline="Photography, video, podcast and audio, post-production, social media and live events — based in Sri Lanka."
           colTwoTitle="Work"
           colTwoLinks={[
             { label: 'What We Shoot', href: '#work' },

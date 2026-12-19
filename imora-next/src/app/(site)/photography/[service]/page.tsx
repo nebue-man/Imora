@@ -19,7 +19,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const data = await getServicePage(service)
   if (!data) return {}
   return {
-    title: `${data.service.name} photography — packages & prices | Imora`,
+    title: `${data.service.name} — packages & prices | Imora`,
     description: data.service.description,
   }
 }
@@ -44,12 +44,12 @@ export default async function ServicePage({ params }: Props) {
         <ServicePageView data={data} />
         <CtaSection />
         <Footer
-          tagline="Photography and film for weddings, portraits, product, events and brands — based in Sri Lanka, shooting worldwide."
+          tagline="Photography, video, podcast and audio, post-production, social media and live events — based in Sri Lanka."
           colTwoTitle="Services"
           colTwoLinks={[
             { label: 'All services', href: '/photography#services' },
             { label: 'Selected work', href: '/photography#work' },
-            { label: 'Videography', href: '/photography/videography' },
+            { label: 'Video Production', href: '/photography/video' },
           ]}
           copyright="© 2026 Imora Photography Studio. All rights reserved."
           subtitle="Photography & Videography"
