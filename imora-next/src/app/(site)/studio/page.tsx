@@ -16,6 +16,7 @@ const navItems = [
   { label: 'Setup', href: '#setup' },
   { label: 'Equipment', href: '#kit' },
   { label: 'Photo & Video', href: '/photography' },
+  { label: 'Account', href: '/account' },
 ]
 
 export default function StudioPage() {

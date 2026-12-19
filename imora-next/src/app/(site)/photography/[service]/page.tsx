@@ -29,6 +29,7 @@ const navItems = [
   { label: 'Services', href: '/photography#services' },
   { label: 'Video', href: '/photography#video' },
   { label: 'Studio Hire', href: '/studio' },
+  { label: 'Account', href: '/account' },
 ]
 
 export default async function ServicePage({ params }: Props) {

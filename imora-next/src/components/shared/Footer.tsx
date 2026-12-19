@@ -36,6 +36,8 @@ export default function Footer({ tagline, colTwoTitle, colTwoLinks, copyright, s
             <ul>
               <li><Link href="/studio">Studio Hire</Link></li>
               <li><Link href="/">Home</Link></li>
+              <li><Link href="/join">Join as a Member</Link></li>
+              <li><Link href="/privacy">Privacy</Link></li>
             </ul>
           </div>
           <div className="footer-col">

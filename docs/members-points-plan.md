@@ -60,3 +60,11 @@ One commit per stage, previewed on `dev` before going live.
 - Real numbers for every placeholder: Welcome reward, Points per job, Reward levels and caps, expiry period.
 - A Resend account and a sending domain, for the two emails.
 - The privacy page's contact details.
+
+## Stage 1 setup (done in code on 2026-12-19)
+
+Before Members work on a deployed site, in Vercel → Settings → Environment Variables, for **Production and Preview**:
+- `BETTER_AUTH_SECRET` and `MEMBER_FINGERPRINT_SECRET`: random 32+ characters each (see `imora-next/.env.example`). Use different values for Production and Preview. Never change `MEMBER_FINGERPRINT_SECRET` on Production once Members exist.
+- `RESEND_API_KEY` and `EMAIL_FROM`: from a Resend account with a verified sending domain. Without them, joining and password resets fail on a deployed site (local dev prints the emails instead).
+
+Database: the new tables are in `drizzle/0001_members.sql`. `npm run db:setup` adds them. They were added to the **preview** database on 2026-12-19. Live gets them by running `db:setup` against the live database when this goes to `main`.

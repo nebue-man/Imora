@@ -17,6 +17,7 @@ const navItems = [
   { label: 'Services', href: '#services' },
   { label: 'Video', href: '#video' },
   { label: 'Studio Hire', href: '/studio' },
+  { label: 'Account', href: '/account' },
 ]
 
 export default function PhotographyView({ services }: { services: ServiceCard[] }) {
