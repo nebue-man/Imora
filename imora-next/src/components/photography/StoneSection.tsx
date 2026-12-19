@@ -8,13 +8,6 @@ import type { Service } from '@/lib/services/types'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 
-interface CharData {
-  x: number
-  y: number
-  r: number
-  s: number
-}
-
 export type ServiceCard = Pick<Service, 'slug' | 'name' | 'summary'>
 
 const ST_LINES = ['Photography', 'Video', 'Podcast', 'Post-Production', 'Social Media', 'Live Events']
@@ -37,30 +30,15 @@ export default function StoneSection({ services }: { services: ServiceCard[] }) 
     const typeEl = typeRef.current
     if (!sect || !sticky || !typeEl) return
 
-    // Split st-line text into individual character spans
-    const chars: Array<HTMLElement & { __d: CharData }> = []
-    typeEl.querySelectorAll<HTMLElement>('.st-line').forEach((line) => {
-      const txt = line.textContent ?? ''
-      // A plain space collapses inside an inline-block, so it becomes a no-break space.
-      line.innerHTML = txt.split('').map((c) => `<b>${c === ' ' ? '&nbsp;' : c}</b>`).join('')
-      line.querySelectorAll<HTMLElement>('b').forEach((b) => {
-        const el = b as HTMLElement & { __d: CharData }
-        el.__d = {
-          x: (Math.random() - 0.5) * 900,
-          y: (Math.random() - 0.5) * 700,
-          r: (Math.random() - 0.5) * 150,
-          s: 0.6 + Math.random() * 1.2,
-        }
-        chars.push(el)
-      })
-    })
+    // The six service names move as whole lines (no letter scatter).
+    const lines = Array.from(typeEl.querySelectorAll<HTMLElement>('.st-line'))
 
-    const st = { p: 0 }
+    // p: scroll progress. dim: how far the lens has stepped back behind the cards.
+    const st = { p: 0, dim: 0 }
 
     // THREE.JS setup
     let renderer: THREE.WebGLRenderer | null = null
     let rock: THREE.Object3D | null = null
-    let slab: THREE.Group | null = null
 
     function setRockOpacity(obj: THREE.Object3D, v: number) {
       obj.traverse((o) => {
@@ -73,8 +51,11 @@ export default function StoneSection({ services }: { services: ServiceCard[] }) 
       })
     }
 
-    let t2 = 0
     let renderFn: (() => void) | null = null
+    // The lens floats: a slow breath, a small bob and a handheld camera drift.
+    // Under reduced motion it holds still.
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    let t2 = 0
     let resizeStone: (() => void) | null = null
 
     if (canvas) {
@@ -199,31 +180,6 @@ export default function StoneSection({ services }: { services: ServiceCard[] }) 
           console.warn('[imora] could not load camera_lens.glb — keeping rock', err)
         })
 
-        // Aperture slab
-        slab = new THREE.Group()
-        const apMetal = new THREE.MeshStandardMaterial({ color: 0x1c1c20, roughness: 0.34, metalness: 0.92, transparent: true, opacity: 0 })
-        const apBlade = new THREE.MeshStandardMaterial({ color: 0x2a2a30, roughness: 0.42, metalness: 0.78, transparent: true, opacity: 0, side: THREE.DoubleSide })
-        const apGlass = new THREE.MeshStandardMaterial({ color: 0x08111c, roughness: 0.05, metalness: 1.0, transparent: true, opacity: 0, emissive: new THREE.Color(0x061828), emissiveIntensity: 0 })
-
-        const apRing = new THREE.Mesh(new THREE.TorusGeometry(1.32, 0.13, 18, 64), apMetal); slab.add(apRing)
-        const apRing2 = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.055, 14, 56), apMetal); apRing2.position.z = 0.07; slab.add(apRing2)
-        const apGlassMesh = new THREE.Mesh(new THREE.CircleGeometry(1.02, 64), apGlass); apGlassMesh.position.z = -0.14; slab.add(apGlassMesh)
-
-        const blades: THREE.Mesh[] = []
-        for (let bi = 0; bi < 8; bi++) {
-          const shape = new THREE.Shape()
-          shape.moveTo(0, 0); shape.lineTo(1.16, 0.30); shape.lineTo(1.16, -0.62); shape.lineTo(0.10, -0.34); shape.lineTo(0, 0)
-          const blade = new THREE.Mesh(new THREE.ShapeGeometry(shape), apBlade)
-          blade.rotation.z = (bi / 8) * Math.PI * 2
-          blade.position.z = 0.02 + bi * 0.002
-          blade.userData.base = blade.rotation.z
-          slab.add(blade); blades.push(blade)
-        }
-        slab.userData.blades = blades
-        slab.userData.mats = [apMetal, apBlade, apGlass]
-        slab.userData.glass = apGlass
-        scene.add(slab)
-
         resizeStone = () => {
           const w = sticky.clientWidth, h = sticky.clientHeight
           renderer!.setSize(w, h, false)
@@ -236,7 +192,7 @@ export default function StoneSection({ services }: { services: ServiceCard[] }) 
         renderFn = () => {
           if (!rock) return
           const p = st.p
-          t2 += 0.016
+          if (!still) t2 += 0.016
 
           // Quartic ease from y=12 — sharper deceleration = more dramatic arrival
           const drop = Math.min(p / 0.18, 1)
@@ -247,40 +203,26 @@ export default function StoneSection({ services }: { services: ServiceCard[] }) 
           const turn = Math.min(Math.max((p - 0.34) / 0.26, 0), 1)
           const turnE = turn * turn * (3 - 2 * turn)
 
-          // Breathing: subtle scale + z pulse once lens is facing forward
+          // Floating starts as the lens lands and grows once it faces forward.
+          const landed = Math.min(Math.max((p - 0.18) / 0.08, 0), 1)
           const settled = Math.max(0, (turnE - 0.55) / 0.45)
-          const breathe = 1 + settled * Math.sin(t2 * 0.85) * 0.018
+          const float = Math.max(landed * 0.5, settled)
+          const breathe = 1 + float * Math.sin(t2 * 0.85) * 0.018
 
-          rock.position.y = y
-          rock.position.z = settled * Math.sin(t2 * 0.75) * 0.12
+          rock.position.y = y + float * Math.sin(t2 * 0.6) * 0.08
+          rock.position.z = float * Math.sin(t2 * 0.75) * 0.12
           rock.scale.setScalar(scale * (1 + p * 0.30) * breathe)
           rock.rotation.x = 0.25 + p * 0.45 - turnE * 0.62
           rock.rotation.y += 0.0016 * (1 - turnE)
           rock.rotation.y *= (1 - turnE * 0.06)
-          setRockOpacity(rock, 1)
+          // Once the cards are in, the lens steps back so they read cleanly.
+          setRockOpacity(rock, 1 - st.dim * 0.6)
           rock.visible = true
 
-          // Camera micro-drift once lens settles — handhold feel
-          cam.position.x = Math.sin(t2 * 0.14) * 0.20 * turnE
-          cam.position.y = Math.cos(t2 * 0.10) * 0.14 * turnE
+          // Handheld drift
+          cam.position.x = Math.sin(t2 * 0.14) * 0.20 * float
+          cam.position.y = Math.cos(t2 * 0.10) * 0.14 * float
           cam.lookAt(0, 0, 0)
-
-          if (slab) {
-            const apOpen = Math.min(Math.max((p - 0.46) / 0.22, 0), 1)
-            slab.position.y = y * 0.10
-            slab.position.z = -4.0
-            slab.scale.setScalar(1.8 + turnE * 1.2 + p * 0.4)
-            slab.rotation.z = turnE * 0.22
-            slab.visible = turnE > 0.01
-            const fade = turnE * 0.65
-            ;(slab.userData.mats as THREE.MeshStandardMaterial[]).forEach((mt) => { mt.opacity = fade })
-            ;(slab.userData.blades as THREE.Mesh[]).forEach((bl, i) => {
-              bl.rotation.z = bl.userData.base + apOpen * 0.42 + Math.sin(t2 + i) * 0.012
-            })
-            // Aperture glass glows when iris opens
-            const glassRef = slab.userData.glass as THREE.MeshStandardMaterial
-            if (glassRef) glassRef.emissiveIntensity = apOpen * 0.5
-          }
 
           renderer!.render(scene, cam)
         }
@@ -305,24 +247,26 @@ export default function StoneSection({ services }: { services: ServiceCard[] }) 
         const ink = dark > 0.5 ? 'rgba(240,237,232,0.92)' : '#1b1b1b'
         sticky.querySelectorAll<HTMLElement>('.stone-label,.stone-foot,.stone-link').forEach((el) => { el.style.color = ink })
 
-        // Character scatter
-        const scatter = Math.min(Math.max((p - 0.20) / 0.20, 0), 1)
-        const quiet = Math.min(Math.max((p - 0.44) / 0.16, 0), 1)
-        chars.forEach((b) => {
-          const d = b.__d
-          b.style.transform = `translate(${d.x * scatter}px,${d.y * scatter}px) rotate(${d.r * scatter}deg) scale(${1 + (d.s - 1) * scatter})`
-          b.style.opacity = String((1 - scatter * 0.86) * (1 - quiet * 0.75))
-          b.style.color = dark > 0.5 ? '#e8e5df' : '#1b1b1b'
+        // Service names: each line lifts 24px and fades out fully, one after another.
+        const lineInk = dark > 0.5 ? '#e8e5df' : '#1b1b1b'
+        lines.forEach((line, i) => {
+          const t = Math.min(Math.max((p - 0.22 - i * 0.025) / 0.1, 0), 1)
+          const e = t * t * (3 - 2 * t)
+          line.style.transform = `translateY(${-24 * e}px)`
+          line.style.opacity = String(1 - e)
+          line.style.visibility = e >= 1 ? 'hidden' : 'visible'
+          line.style.color = lineInk
         })
 
-        // Cards slide in
+        // Cards rise in
         const cardsIn = Math.min(Math.max((p - 0.50) / 0.28, 0), 1)
         const out = Math.min(Math.max((p - 0.94) / 0.06, 0), 1)
+        st.dim = Math.min(cardsIn * 1.6, 1) * (1 - out)
         // Desktop: two columns, filled row by row. Phones: one column, top to bottom.
-        const cardCfg: [string, number][] = window.matchMedia('(max-width:900px)').matches
-          ? [['.c1', -1], ['.c2', 1], ['.c3', -1], ['.c4', 1], ['.c5', -1], ['.c6', 1]]
-          : [['.c1', -1], ['.c4', 1], ['.c2', -1], ['.c5', 1], ['.c3', -1], ['.c6', 1]]
-        cardCfg.forEach(([cls, dir], i) => {
+        const cardOrder = window.matchMedia('(max-width:900px)').matches
+          ? ['.c1', '.c2', '.c3', '.c4', '.c5', '.c6']
+          : ['.c1', '.c4', '.c2', '.c5', '.c3', '.c6']
+        cardOrder.forEach((cls, i) => {
           const el = sticky.querySelector<HTMLElement>(cls)
           if (!el) return
           const t = Math.min(Math.max((cardsIn * 1.45) - i * 0.075, 0), 1)
@@ -334,7 +278,7 @@ export default function StoneSection({ services }: { services: ServiceCard[] }) 
           const live = shown > 0.6
           el.style.pointerEvents = live ? 'auto' : 'none'
           el.tabIndex = live ? 0 : -1
-          el.style.transform = `translateX(${dir * (1 - e) * 42}vw)`
+          el.style.transform = `translateY(${(1 - e) * 28}px)`
         })
       },
     })
