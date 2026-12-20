@@ -254,9 +254,11 @@ nav a:hover{opacity:1;}
   position:absolute;bottom:8vh;left:0;right:0;text-align:center;
   font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:#1b1b1b;
 }
+/* Sits on the WhatsApp button's centre line (.wa-float: 56px, 24px from the
+   corner), ending one button-gap to its left. */
 .stone-links{
-  position:absolute;bottom:8vh;right:5vw;pointer-events:auto;
-  display:flex;flex-direction:column;align-items:flex-end;gap:14px;
+  position:absolute;bottom:24px;right:calc(24px + 56px + 28px);height:56px;pointer-events:auto;
+  display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:14px;
 }
 .stone-link{
   pointer-events:auto;
