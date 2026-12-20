@@ -116,3 +116,8 @@ test('bookingMessage lists each item with quantity and Discount, then the total 
     ].join('\n'),
   )
 })
+
+test('bookingMessage ends with the Booking reference when there is one', () => {
+  const r = resolveBasket([{ kind: 'subService', id: 'extra-hour', quantity: 1 }], catalog, '2027-03-15')
+  assert.deepEqual(bookingMessage(r, 'IM-7K3Q9P').split('\n').slice(-2), ['Preferred date: ___', 'Booking ref: IM-7K3Q9P'])
+})

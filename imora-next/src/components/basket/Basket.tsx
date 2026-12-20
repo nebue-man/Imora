@@ -1,5 +1,6 @@
 'use client'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { newBookingRef } from '@/lib/bookings/record'
 import { bookingMessage } from '@/lib/services/basket'
 import { formatLKR } from '@/lib/services/pricing'
 import { WA_NUMBER } from '@/lib/constants'
@@ -45,7 +46,27 @@ export default function Basket() {
     }
   }, [isOpen, close])
 
-  const href = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(bookingMessage(basket))}`
+  // One reference per Basket: a new one whenever its contents change, so sending
+  // the same Basket twice saves one Booking, and a changed Basket saves a new one.
+  const [ref, setRef] = useState<string | null>(null)
+  const linesKey = JSON.stringify(basket.lines)
+  useEffect(() => {
+    setRef(newBookingRef())
+  }, [linesKey])
+
+  const href = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(bookingMessage(basket, ref ?? undefined))}`
+
+  // Saves the Booking while WhatsApp opens. keepalive lets it finish even if this
+  // tab is left. A failed save never blocks the WhatsApp message.
+  const saveBooking = () => {
+    if (!ref) return
+    fetch('/api/bookings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ref, lines: basket.lines }),
+      keepalive: true,
+    }).catch(() => {})
+  }
 
   return (
     <>
@@ -139,7 +160,7 @@ export default function Basket() {
                 <span>Total</span>
                 <b>{formatLKR(basket.total)}</b>
               </div>
-              <a className="bk-send" href={href} target="_blank" rel="noopener noreferrer">
+              <a className="bk-send" href={href} target="_blank" rel="noopener noreferrer" onClick={saveBooking}>
                 Send booking on WhatsApp ↗
               </a>
               <p className="bk-small">

@@ -117,16 +117,22 @@ export function resolveBasket(lines: BasketLine[], catalog: Catalog, today: Day)
   }
 }
 
-function discountLabel(d: Discount): string {
+/** How a Discount reads to visitors, e.g. "Early-bird −10%". */
+export function discountLabel(d: Discount): string {
   return d.kind === 'percent' ? `${d.name} −${d.value}%` : `${d.name} −${formatLKR(d.value)}`
 }
 
-/** The WhatsApp message for a Booking. The visitor can still edit it before sending. */
-export function bookingMessage(basket: ResolvedBasket): string {
+/**
+ * The WhatsApp message for a Booking. The visitor can still edit it before sending.
+ * `ref` is the saved Booking's reference, so the Shop owner can find it in /admin.
+ */
+export function bookingMessage(basket: ResolvedBasket, ref?: string): string {
   const rows = basket.items.map((i) => {
     const qty = i.quantity > 1 ? ` ×${i.quantity}` : ''
     const base = `• ${i.name}${qty} — ${formatLKR(i.lineOriginal)}`
     return i.discount ? `${base} (${discountLabel(i.discount)}: ${formatLKR(i.lineFinal)})` : base
   })
-  return ["Hi Imora, I'd like to book:", ...rows, `Total: ${formatLKR(basket.total)}`, 'Preferred date: ___'].join('\n')
+  const lines = ["Hi Imora, I'd like to book:", ...rows, `Total: ${formatLKR(basket.total)}`, 'Preferred date: ___']
+  if (ref) lines.push(`Booking ref: ${ref}`)
+  return lines.join('\n')
 }

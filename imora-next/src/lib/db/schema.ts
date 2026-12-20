@@ -1,7 +1,9 @@
 // Database tables (Neon Postgres via Drizzle). Mirrors src/lib/services/types.ts.
 // Relative imports with .ts so the setup scripts can run under plain Node.
 import { sql } from 'drizzle-orm'
-import { bigint, boolean, integer, jsonb, pgTable, primaryKey, serial, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
+import { bigint, boolean, index, integer, jsonb, pgTable, primaryKey, serial, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
+import type { BookingItem } from '../bookings/record.ts'
+import type { BookingSource, BookingState } from '../bookings/rules.ts'
 import type { DiscountTarget, ServiceSlug } from '../services/types.ts'
 
 export const services = pgTable('services', {
@@ -140,21 +142,59 @@ export const memberRateLimits = pgTable('member_rate_limits', {
 })
 
 /**
- * A Member's Points history: every change is one row, and the balance is the sum.
- * Stage 1 only writes the Welcome reward.
+ * A Booking: a request for Imora's work, saved when a visitor sends their Basket
+ * on WhatsApp, or added by hand by the Shop owner (docs/members-points-plan.md).
+ * It stays Requested until the owner marks it Job done or Cancelled.
  */
+export const bookings = pgTable(
+  'bookings',
+  {
+    id: serial('id').primaryKey(),
+    /** Shown in the WhatsApp message, e.g. "IM-7K3Q9P" (src/lib/bookings/record.ts). */
+    ref: text('ref').notNull().unique(),
+    source: text('source').$type<BookingSource>().notNull(),
+    state: text('state').$type<BookingState>().notNull().default('requested'),
+    /** The Member it belongs to. If they delete their account, the Booking stays, unlinked. */
+    memberId: text('member_id').references(() => members.id, { onDelete: 'set null' }),
+    /** The customer's WhatsApp number, digits with country code (src/lib/members/phone.ts). */
+    phone: text('phone'),
+    customerName: text('customer_name').notNull().default(''),
+    /** The items, Prices and Discounts as they were when it was saved. */
+    items: jsonb('items').$type<BookingItem[]>().notNull(),
+    total: integer('total').notNull(),
+    /** Closed by the 60-day rule rather than by the owner. */
+    closedAutomatically: boolean('closed_automatically').notNull().default(false),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    /** Last activity; Requested Bookings quiet for 60 days close themselves. */
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    doneAt: timestamp('done_at', { withTimezone: true }),
+    cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
+  },
+  (t) => [index('bookings_state').on(t.state, t.updatedAt), index('bookings_member').on(t.memberId), index('bookings_phone').on(t.phone)],
+)
+
+/** Why a Points entry exists. */
+export type PointsKind = 'welcome' | 'job' | 'adjust'
+
+/** A Member's Points history: every change is one row, and the balance is the sum. */
 export const pointsEntries = pgTable(
   'points_entries',
   {
     id: serial('id').primaryKey(),
     memberId: text('member_id').notNull().references(() => members.id, { onDelete: 'cascade' }),
-    kind: text('kind').$type<'welcome'>().notNull(),
+    kind: text('kind').$type<PointsKind>().notNull(),
     points: integer('points').notNull(),
     note: text('note').notNull().default(''),
+    /** The Booking a 'job' entry is for. */
+    bookingId: integer('booking_id').references(() => bookings.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   // One Welcome reward per Member, even if two confirmations race.
-  (t) => [uniqueIndex('points_entries_one_welcome').on(t.memberId).where(sql`${t.kind} = 'welcome'`)],
+  (t) => [
+    uniqueIndex('points_entries_one_welcome').on(t.memberId).where(sql`${t.kind} = 'welcome'`),
+    // One Job done entry per Booking, even if the owner double-clicks.
+    uniqueIndex('points_entries_one_per_job').on(t.bookingId).where(sql`${t.kind} = 'job'`),
+  ],
 )
 
 /**

@@ -83,3 +83,24 @@ body:has(.admin), body:has(.admin) a, body:has(.admin) button{cursor:auto !impor
 .admin .ad-qty input{width:72px;}
 .admin details{margin:6px 0;} .admin summary{opacity:.8;padding:6px 0;}
 .ad-subgroup{border:0;margin:8px 0;}
+
+/* Bookings and Members */
+.ad-search{display:flex;gap:8px;margin:12px 0;}
+.ad-search input{flex:1;}
+.ad-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 16px;}
+.ad-tabs a{padding:8px 14px;min-height:40px;border-radius:999px;border:1px solid rgba(255,255,255,.2);font-size:14px;}
+.ad-tabs a[aria-current=page]{background:var(--cream);color:var(--bg);border-color:var(--cream);}
+.ad-state-requested{background:rgba(230,190,90,.25);}
+.ad-state-done{background:rgba(120,190,120,.25);}
+.ad-state-cancelled{background:rgba(255,255,255,.12);}
+.ad-facts{display:grid;grid-template-columns:max-content 1fr;gap:6px 18px;margin:8px 0 20px;}
+.ad-facts dt{opacity:.65;font-size:14px;padding-top:2px;}
+.ad-facts dd{margin:0;}
+.ad-lines{list-style:none;display:grid;gap:0;border-top:1px solid rgba(255,255,255,.12);}
+.ad-lines li{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.12);}
+.ad-lines li > span:last-child{white-space:nowrap;text-align:right;}
+.ad-lines em{font-style:normal;opacity:.7;font-size:14px;}
+.ad-lines s{opacity:.5;margin-right:6px;}
+.ad-lines-total{font-weight:500;}
+.ad-form-inline{padding:4px 0;}
+.ad-list .ad-form{gap:8px;}

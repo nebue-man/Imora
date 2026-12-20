@@ -19,3 +19,8 @@ export function normalizePhone(input: string): string | null {
   if (digits.startsWith('94')) return digits.length === 11 ? digits : null
   return null
 }
+
+/** A stored number for people to read, e.g. "94771234567" → "+94 77 123 4567". */
+export function displayPhone(p: string): string {
+  return p.startsWith('94') && p.length === 11 ? `+94 ${p.slice(2, 4)} ${p.slice(4, 7)} ${p.slice(7)}` : `+${p}`
+}

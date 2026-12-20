@@ -1,0 +1,70 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { bookingFromBasket, isBookingRef, newBookingRef } from './record.ts'
+import type { Catalog, SubService } from '../services/types.ts'
+
+test('a new Booking reference looks like IM-7K3Q9P and passes the check', () => {
+  const ref = newBookingRef()
+  assert.match(ref, /^IM-[A-Z0-9]{6}$/)
+  assert.equal(isBookingRef(ref), true)
+  assert.notEqual(newBookingRef(), ref)
+})
+
+test('references avoid look-alike characters (0, O, 1, I, L) so they’re easy to read out', () => {
+  const many = Array.from({ length: 200 }, newBookingRef).join('')
+  assert.doesNotMatch(many.replaceAll('IM-', ''), /[0O1IL]/)
+})
+
+test('the check refuses anything that isn’t a reference', () => {
+  for (const bad of ['', 'IM-7K3Q9', 'IM-7K3Q9PX', 'im-7k3q9p', 'XX-7K3Q9P', 'IM-7K3Q0P', 'IM-7K3Q9P; drop']) {
+    assert.equal(isBookingRef(bad), false, bad)
+  }
+})
+
+const sub = (id: string, price: number, over: Partial<SubService> = {}): SubService => ({
+  id, service: 'photography', name: id, description: '', inclusions: [], price, repeatable: true, visible: true, ...over,
+})
+const catalog: Catalog = {
+  services: [{ slug: 'photography', name: 'Wedding', summary: '', description: '', coverImage: '' }],
+  subServices: [sub('extra-hour', 15000, { name: 'Extra hour of coverage' }), sub('old-thing', 9000, { visible: false })],
+  packages: [
+    { id: 'signature', service: 'photography', name: 'Signature', description: '', items: [], inclusions: [], price: 420000, visible: true },
+  ],
+  discounts: [
+    { id: 'eb', name: 'Early-bird', kind: 'percent', value: 10, target: { type: 'packages', ids: ['signature'] }, visible: true },
+  ],
+}
+
+test('a Booking saves each item with the Price and Discount shown today, using the catalog’s prices only', () => {
+  const sent = [
+    { kind: 'package', id: 'signature', quantity: 1, price: 1 },
+    { kind: 'subService', id: 'extra-hour', quantity: 2, lineFinal: 1 },
+  ]
+  assert.deepEqual(bookingFromBasket(sent, catalog, '2027-03-15'), {
+    ok: true,
+    items: [
+      { name: 'Signature Wedding package', quantity: 1, original: 420000, final: 378000, discount: 'Early-bird −10%' },
+      { name: 'Extra hour of coverage', quantity: 2, original: 30000, final: 30000, discount: null },
+    ],
+    total: 408000,
+  })
+})
+
+test('items no longer offered are left out, and a Basket with nothing left is refused', () => {
+  const r = bookingFromBasket([{ kind: 'subService', id: 'old-thing', quantity: 1 }, { kind: 'package', id: 'gone', quantity: 1 }], catalog, '2027-03-15')
+  assert.equal(r.ok, false)
+})
+
+test('anything that isn’t a list of Basket lines is refused', () => {
+  for (const bad of [null, 'x', {}, [{ kind: 'nope', id: 'a', quantity: 1 }], [{ kind: 'package', id: 5, quantity: 1 }]]) {
+    assert.equal(bookingFromBasket(bad, catalog, '2027-03-15').ok, false, JSON.stringify(bad))
+  }
+  const tooMany = Array.from({ length: 51 }, () => ({ kind: 'subService', id: 'extra-hour', quantity: 1 }))
+  assert.equal(bookingFromBasket(tooMany, catalog, '2027-03-15').ok, false)
+})
+
+test('a quantity that isn’t a sensible whole number is refused', () => {
+  for (const quantity of [Number.NaN, Infinity, 1.5, 0, 1e9]) {
+    assert.equal(bookingFromBasket([{ kind: 'subService', id: 'extra-hour', quantity }], catalog, '2027-03-15').ok, false, String(quantity))
+  }
+})

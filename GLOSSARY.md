@@ -29,6 +29,9 @@ _Avoid_: checkout, cart, bill
 
 **Booking** — A request for Imora's work, on either side, sent over WhatsApp. It is kept on record as Requested until the **Shop owner** marks it **Job done** or Cancelled. Payment happens outside the website: a Booking is not a payment.
 
+**Booking reference** — A short code such as IM-7K3Q9P at the end of the WhatsApp message, matching the saved **Booking**, so the **Shop owner** can find it in the Admin.
+_Avoid_: order number, ticket
+
 **Job done** — The **Shop owner**'s mark on a **Booking** saying the work was delivered. Only a Job done earns **Points**.
 
 **Services screen** — The first screen of the Photography side. It names all six Services in one large stack ("Different disciplines. One standard of craft.").

@@ -68,3 +68,13 @@ Before Members work on a deployed site, in Vercel → Settings → Environment V
 - `RESEND_API_KEY` and `EMAIL_FROM`: from a Resend account with a verified sending domain. Without them, joining and password resets fail on a deployed site (local dev prints the emails instead).
 
 Database: the new tables are in `drizzle/0001_members.sql`. `npm run db:setup` adds them. They were added to the **preview** database on 2026-12-19. Live gets them by running `db:setup` against the live database when this goes to `main`.
+
+## Stage 2 notes (done in code on 2026-12-20)
+
+- **Saving from the Basket.** Pressing "Send booking on WhatsApp" opens WhatsApp at once and saves the Booking in the background (`POST /api/bookings`, from this site only, 20 per visitor per hour). The message ends with a **Booking reference** such as `Booking ref: IM-7K3Q9P`. The browser sends only item references and quantities; Prices and Discounts are worked out again on the server. A signed-in Member with a confirmed email is attached at once. Someone who opens WhatsApp but never sends the message still leaves a Requested Booking, which closes itself after 60 days.
+- **Admin.** /admin/bookings lists Bookings by state and finds them by reference, phone or name. "Add by hand" covers Studio Hire and plain WhatsApp chats. On a Booking: attach a Member by searching their phone, detach (Requested only), Job done (with the number of Points for that job), Cancel, and **Keep open**. Keep open counts as activity, for work booked more than 60 days ahead. /admin/members finds Members; each Member's page shows Points, history and Bookings, adds or removes Points with a note, and changes their WhatsApp number.
+- **Points.** Job done and its Points are written in one step, at most once per Booking, and only to the Member attached at that moment. Attaching after Job done gives nothing. Removing Points can't take a balance below 0.
+- **60-day rule.** "Activity" means: created, attached, detached or Keep open. The clean-up runs whenever an admin Bookings or Member page, or a Member's /account, is opened. There is no scheduled job.
+- **Phone changes** by the owner also store the new number's Welcome fingerprint, so it can't earn a second Welcome reward.
+- **Not yet:** reopening a Cancelled Booking. The privacy page doesn't yet say that Booking records (with name and phone) are kept after a Member deletes their account.
+- Database: `drizzle/0002_bookings.sql`, applied to the **preview** database on 2026-12-20. Live gets it from `npm run db:setup` against the live database when this goes to `main`.

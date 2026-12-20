@@ -4,18 +4,24 @@ import { Field, MemberForm } from '@/components/members/MemberForm'
 import { changeEmailAction, deleteAccountAction, signOutAction, updateProfileAction } from '@/lib/members/actions'
 import { ensureWelcomeReward, pointsBalance, pointsHistory } from '@/lib/members/rewards-db'
 import { requireMember } from '@/lib/members/session'
+import { displayPhone } from '@/lib/members/phone'
+import { bookingsForMember, closeStaleBookings } from '@/lib/bookings/db'
+import { STATE_LABEL } from '@/lib/bookings/rules'
+import { formatLKR } from '@/lib/services/pricing'
 
 export const metadata: Metadata = { title: 'My account | Imora' }
 export const dynamic = 'force-dynamic'
 
-const showPhone = (p: string) => (p.startsWith('94') && p.length === 11 ? `+94 ${p.slice(2, 4)} ${p.slice(4, 7)} ${p.slice(7)}` : `+${p}`)
 const day = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Colombo' })
 
 export default async function AccountPage({ searchParams }: { searchParams: Promise<{ welcome?: string }> }) {
   const member = await requireMember()
   // Catches a Welcome reward whose first try failed at confirmation. Does nothing once decided.
   await ensureWelcomeReward(member).catch((e) => console.error('[members] Welcome reward retry failed', e))
-  const [balance, history, { welcome }] = await Promise.all([pointsBalance(member.id), pointsHistory(member.id), searchParams])
+  await closeStaleBookings().catch((e) => console.error('[bookings] auto-close failed', e))
+  const [balance, history, bookings, { welcome }] = await Promise.all([
+    pointsBalance(member.id), pointsHistory(member.id), bookingsForMember(member.id), searchParams,
+  ])
 
   return (
     <div className="mb-wide">
@@ -26,6 +32,27 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
         <b>{balance}</b>
         <span>{balance === 1 ? 'Point' : 'Points'}. Every finished job adds more, and Points become money off a later Booking.</span>
       </div>
+
+      <section className="mb-section" aria-labelledby="h-bookings">
+        <h2 id="h-bookings">Your Bookings</h2>
+        {bookings.length === 0 ? (
+          <p className="mb-lead">Nothing yet. Bookings you send from the Basket while signed in show here.</p>
+        ) : (
+          <ul className="mb-history">
+            {bookings.map((b) => (
+              <li key={b.id}>
+                <span>
+                  {b.items.map((i) => (i.quantity > 1 ? `${i.name} ×${i.quantity}` : i.name)).join(', ')}
+                  <small className="mb-ref"> · {b.ref} · {formatLKR(b.total)}</small>
+                </span>
+                <span>
+                  <time dateTime={b.createdAt.toISOString()}>{day.format(b.createdAt)}</time> · {STATE_LABEL[b.state]}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       <section className="mb-section" aria-labelledby="h-history">
         <h2 id="h-history">Points history</h2>
@@ -49,7 +76,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
         <h2 id="h-details">Your details</h2>
         <dl className="mb-facts">
           <dt>Email</dt><dd>{member.email}</dd>
-          <dt>WhatsApp number</dt><dd>{showPhone(member.phone)}</dd>
+          <dt>WhatsApp number</dt><dd>{displayPhone(member.phone)}</dd>
         </dl>
         <p className="mb-lead">To change your WhatsApp number, message us on WhatsApp from the new number.</p>
         <MemberForm action={updateProfileAction} submitLabel="Save details" pendingLabel="Saving…">
