@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { hiddenByDeleting } from '@/lib/admin/catalog'
 import { requireAdmin } from '@/lib/admin/session'
 import { saveService } from '@/lib/admin/actions'
 import { loadCatalog } from '@/lib/services/repo'
@@ -50,7 +51,7 @@ export default async function ServiceAdminPage({
                     <strong>{p.name}</strong>
                     <span>{formatLKR(p.price)} · {p.items.length} item{p.items.length === 1 ? '' : 's'}</span>
                   </Link>
-                  <RowActions kind="package" id={p.id} name={p.name} visible={p.visible} />
+                  <RowActions kind="package" id={p.id} name={p.name} visible={p.visible} hides={hiddenByDeleting(c, 'package', p.id)} />
                 </li>
               ))}
             </ul>
@@ -70,7 +71,7 @@ export default async function ServiceAdminPage({
                     <strong>{s.name}</strong>
                     <span>{formatLKR(s.price)}{s.repeatable ? ' · can add more than one' : ''}</span>
                   </Link>
-                  <RowActions kind="subService" id={s.id} name={s.name} visible={s.visible} />
+                  <RowActions kind="subService" id={s.id} name={s.name} visible={s.visible} hides={hiddenByDeleting(c, 'subService', s.id)} />
                 </li>
               ))}
             </ul>

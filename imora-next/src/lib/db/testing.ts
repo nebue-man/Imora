@@ -48,7 +48,7 @@ function throwaway(): PGlite {
 
 /** Empties the tables these tests write to. The Reward levels stay as the migrations set them. */
 export async function clearTables(): Promise<void> {
-  await throwaway().exec('truncate members, bookings, points_entries, welcome_fingerprints restart identity cascade')
+  await throwaway().exec('truncate members, bookings, points_entries, welcome_fingerprints, services, sub_services, packages, package_items, discounts restart identity cascade')
 }
 
 /** Lets time pass, by moving everything on record into the past. */

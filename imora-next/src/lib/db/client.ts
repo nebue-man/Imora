@@ -6,11 +6,16 @@ export function hasDatabase(): boolean {
   return Boolean(process.env.DATABASE_URL)
 }
 
-/** True for Postgres' "already exists" error, when a unique value was taken a moment ago. */
-export function isUniqueViolation(e: unknown): boolean {
+function errorCode(e: unknown): string | undefined {
   const err = e as { code?: string; cause?: { code?: string } } | null
-  return (err?.code ?? err?.cause?.code) === '23505'
+  return err?.code ?? err?.cause?.code
 }
+
+/** True for Postgres' "already exists" error, when a unique value was taken a moment ago. */
+export const isUniqueViolation = (e: unknown) => errorCode(e) === '23505'
+
+/** True when Postgres refuses a delete because something else still uses the row (23001 from version 18 on). */
+export const isStillUsed = (e: unknown) => ['23503', '23001'].includes(errorCode(e) ?? '')
 
 /** For text a person typed that goes into a LIKE pattern. */
 export const escapeLike = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`)
