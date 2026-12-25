@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { requireAdmin } from '@/lib/admin/session'
-import { closeStaleBookings, listBookings } from '@/lib/bookings/db'
+import { listBookings } from '@/lib/bookings/db'
 import { AUTO_CLOSE_DAYS, SOURCE_LABEL, STATE_LABEL, type BookingState } from '@/lib/bookings/rules'
 import { displayPhone } from '@/lib/members/phone'
 import { formatLKR } from '@/lib/services/pricing'
@@ -13,7 +13,6 @@ export default async function BookingsAdminPage({ searchParams }: { searchParams
   const admin = await requireAdmin()
   const { state: stateParam, q = '' } = await searchParams
   const state = TABS.some(([s]) => s === stateParam) ? (stateParam as BookingState | 'all') : 'requested'
-  await closeStaleBookings()
   const rows = await listBookings(q ? 'all' : state, q)
   const tabHref = (s: string) => `/admin/bookings?state=${s}`
 

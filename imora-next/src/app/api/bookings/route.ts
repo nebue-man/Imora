@@ -3,7 +3,7 @@ import { createBooking } from '@/lib/bookings/db'
 import { bookingFromBasket, isBookingRef } from '@/lib/bookings/record'
 import { allowAttempt, clientIp } from '@/lib/members/limit'
 import { currentMember } from '@/lib/members/session'
-import { applyRewardToBooking } from '@/lib/rewards/db'
+import { applyRewardToBooking } from '@/lib/points/ledger'
 import { todayInColombo } from '@/lib/services/day'
 import { loadCatalog } from '@/lib/services/repo'
 

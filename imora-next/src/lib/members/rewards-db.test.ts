@@ -5,13 +5,13 @@ import { markBookingDone } from '../bookings/db.ts'
 import { db } from '../db/client.ts'
 import { members } from '../db/schema.ts'
 import { addMember, book, clearTables, timePasses, useTestDatabase } from '../db/testing.ts'
-import { pointsStanding } from '../rewards/db.ts'
-import { ensureWelcomeReward, pointsHistory } from './rewards-db.ts'
+import { pointsOf } from '../points/ledger.ts'
+import { ensureWelcomeReward } from './rewards-db.ts'
 
 before(useTestDatabase)
 beforeEach(clearTables)
 
-const history = async (memberId: string) => (await pointsHistory(memberId)).map((e) => e.points)
+const history = async (memberId: string) => (await pointsOf(memberId)).history.map((e) => e.points)
 
 test('the Welcome reward comes once, however often it is checked', async () => {
   const amal = await addMember('amal', '94770000001')
@@ -36,5 +36,5 @@ test('a Welcome reward that arrives late doesn’t bring back Points that ran ou
   await markBookingDone(await book('amal'), '5', false)
   await timePasses('13 months')
   await ensureWelcomeReward(amal)
-  assert.equal((await pointsStanding('amal')).available, 2)
+  assert.equal((await pointsOf('amal')).available, 2)
 })

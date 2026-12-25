@@ -6,13 +6,14 @@ import { revalidatePath } from 'next/cache'
 import type { FormState } from '@/lib/admin/actions'
 import { requireAdmin } from '@/lib/admin/session'
 import { normalizePhone } from '@/lib/members/phone'
-import { applyRewardToBooking, pointsStanding, removeReward } from '@/lib/rewards/db'
+import { parseAdjustment } from '@/lib/points/adjustment'
+import { adjustPoints, applyRewardToBooking, pointsOf, removeReward } from '@/lib/points/ledger'
 import { pointsText } from '@/lib/rewards/rules'
 import {
-  adjustPoints, attachMember, cancelBookingById, changeMemberPhone, createBooking, detachMember, getMember, keepOpen, markBookingDone,
+  attachMember, cancelBookingById, changeMemberPhone, createBooking, detachMember, getMember, keepOpen, markBookingDone,
 } from './db'
 import type { ChangeResult } from './rules'
-import { parseAdjustment, parseHandBooking } from './validate'
+import { parseHandBooking } from './validate'
 
 const field = (fd: FormData) => (name: string) => {
   const v = fd.get(name)
@@ -82,7 +83,7 @@ export async function detachAction(id: number, _prev: FormState, _fd: FormData):
 export async function adjustPointsAction(memberId: string, _prev: FormState, fd: FormData): Promise<FormState> {
   await requireAdmin()
   if (!(await getMember(memberId))) return { error: 'That Member no longer exists.' }
-  const parsed = parseAdjustment(Object.fromEntries(fd), (await pointsStanding(memberId)).available)
+  const parsed = parseAdjustment(Object.fromEntries(fd), (await pointsOf(memberId)).available)
   if (!parsed.ok) return { errors: parsed.errors }
   if (!(await adjustPoints(memberId, parsed.value.points, parsed.value.note))) {
     return { errors: { points: 'Their balance changed a moment ago. Reload the page and try again.' } }

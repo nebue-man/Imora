@@ -1,18 +1,18 @@
 import { before, beforeEach, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { addMember, book, clearTables, timePasses, useTestDatabase } from '../db/testing.ts'
-import { ensureWelcomeReward, pointsHistory } from '../members/rewards-db.ts'
-import { applyRewardToBooking, pointsStanding } from '../rewards/db.ts'
+import { ensureWelcomeReward } from '../members/rewards-db.ts'
+import { adjustPoints, applyRewardToBooking, pointsOf } from '../points/ledger.ts'
 import {
-  adjustPoints, attachMember, cancelBookingById, changeMemberPhone, closeStaleBookings, createBooking, detachMember, getBooking, keepOpen,
+  attachMember, cancelBookingById, changeMemberPhone, createBooking, detachMember, getBooking, keepOpen,
   markBookingDone,
 } from './db.ts'
 
 before(useTestDatabase)
 beforeEach(clearTables)
 
-const free = async (memberId: string) => (await pointsStanding(memberId)).available
-const history = async (memberId: string) => (await pointsHistory(memberId)).map((e) => e.points)
+const free = async (memberId: string) => (await pointsOf(memberId)).available
+const history = async (memberId: string) => (await pointsOf(memberId)).history.map((e) => e.points)
 const booking = async (id: number) => (await getBooking(id))!.booking
 /** A Member with 12 Points and a Booking that holds 10 of them for 15% off. */
 async function withReward() {
@@ -36,7 +36,7 @@ test('Job done spends the Points held for the Reward and earns the usual Point',
   const id = await withReward()
   assert.equal((await markBookingDone(id, '', true)).ok, true)
   assert.deepEqual((await history('amal')).sort((a, b) => a - b), [-10, 1, 12])
-  assert.deepEqual(await pointsStanding('amal').then(({ available, held }) => ({ available, held })), { available: 3, held: 0 })
+  assert.deepEqual(await pointsOf('amal').then(({ available, held }) => ({ available, held })), { available: 3, held: 0 })
   assert.equal((await booking(id)).total, 85000)
 })
 
@@ -59,13 +59,18 @@ test('Cancelling frees the held Points; a Cancelled Booking can’t be Job done'
 test('a Requested Booking closes itself after 60 quiet days, which frees its Points', async () => {
   const id = await withReward()
   await timePasses('59 days 23 hours')
-  await closeStaleBookings()
   assert.equal((await booking(id)).state, 'requested')
   await timePasses('1 hour')
-  await closeStaleBookings()
   const closed = await booking(id)
   assert.deepEqual([closed.state, closed.closedAutomatically], ['cancelled', true])
   assert.equal(await free('amal'), 12)
+})
+
+test('Job done still counts on a Booking past its 60 days that nothing has closed yet', async () => {
+  const id = await withReward()
+  await timePasses('61 days')
+  assert.equal((await markBookingDone(id, '', true)).ok, true)
+  assert.deepEqual((await history('amal')).sort((a, b) => a - b), [-10, 1, 12])
 })
 
 test('“Keep open” starts the 60 days again, and finished Bookings never close themselves', async () => {
@@ -76,7 +81,6 @@ test('“Keep open” starts the 60 days again, and finished Bookings never clos
   assert.equal((await keepOpen(kept)).ok, true)
   assert.equal((await keepOpen(done)).ok, false)
   await timePasses('50 days')
-  await closeStaleBookings()
   assert.equal((await booking(kept)).state, 'requested')
   assert.equal((await booking(done)).state, 'done')
 })

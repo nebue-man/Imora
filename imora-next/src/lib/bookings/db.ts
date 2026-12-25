@@ -1,16 +1,17 @@
 import 'server-only'
-// Reading and changing Bookings, and the Points they earn. The rules themselves
-// are in rules.ts; this file only applies them to the database.
-import { and, desc, eq, ilike, isNotNull, isNull, lte, or, sql } from 'drizzle-orm'
+// Reading and changing Bookings. The rules themselves are in rules.ts; this file only
+// applies them to the database. Their Points are in points/ledger.ts.
+import { and, desc, eq, ilike, isNotNull, isNull, or, sql } from 'drizzle-orm'
 import { db, isUniqueViolation } from '../db/client.ts'
 import * as t from '../db/schema.ts'
 import { normalizePhone } from '../members/phone.ts'
 import { fingerprintSecret } from '../members/rewards-db.ts'
 import { welcomeFingerprints } from '../members/welcome.ts'
-import { availablePoints, expirePoints, lockMember, pointsEntry, withoutReward } from '../rewards/db.ts'
+import { finishWithPoints, pointsForJob, withoutReward } from '../points/ledger.ts'
 import { pointsText } from '../rewards/rules.ts'
 import { newBookingRef, type BookingItem } from './record.ts'
-import { AUTO_CLOSE_DAYS, autoCloseCutoff, cancelBooking, markJobDone, type BookingSource, type BookingState, type ChangeResult } from './rules.ts'
+import { AUTO_CLOSE_DAYS, cancelBooking, markJobDone, type BookingSource, type BookingState, type ChangeResult } from './rules.ts'
+import { closeStaleBookings } from './stale.ts'
 
 export type Booking = typeof t.bookings.$inferSelect
 
@@ -42,14 +43,6 @@ export async function createBooking(b: NewBooking): Promise<{ id: number; ref: s
   throw new Error('Could not find a free Booking reference.')
 }
 
-/** Closes Requested Bookings with no activity for 60 days. Safe to run on every visit. */
-export async function closeStaleBookings(now = new Date()): Promise<void> {
-  await db()
-    .update(t.bookings)
-    .set({ state: 'cancelled', closedAutomatically: true, cancelledAt: now })
-    .where(and(eq(t.bookings.state, 'requested'), lte(t.bookings.updatedAt, autoCloseCutoff(now))))
-}
-
 const bookingWithMember = {
   booking: t.bookings,
   member: { id: t.members.id, name: t.members.name, email: t.members.email, phone: t.members.phone },
@@ -60,6 +53,7 @@ const bookingWithMember = {
  * number (any way it is written, or a part of it).
  */
 export async function listBookings(state: BookingState | 'all', q = '') {
+  await closeStaleBookings()
   const filters = []
   if (state !== 'all') filters.push(eq(t.bookings.state, state))
   const query = q.trim()
@@ -85,63 +79,35 @@ export async function listBookings(state: BookingState | 'all', q = '') {
 }
 
 export async function getBooking(id: number) {
+  await closeStaleBookings()
   const [row] = await db().select(bookingWithMember).from(t.bookings).leftJoin(t.members, eq(t.bookings.memberId, t.members.id)).where(eq(t.bookings.id, id))
   if (!row) return null
-  const [entry] = await db()
-    .select({ points: t.pointsEntries.points })
-    .from(t.pointsEntries)
-    .where(and(eq(t.pointsEntries.bookingId, id), eq(t.pointsEntries.kind, 'job')))
-  return { ...row, pointsEarned: entry?.points ?? null }
+  return { ...row, pointsEarned: await pointsForJob(id) }
 }
 
 export async function bookingsForMember(memberId: string) {
+  await closeStaleBookings()
   return db().select().from(t.bookings).where(eq(t.bookings.memberId, memberId)).orderBy(desc(t.bookings.createdAt), desc(t.bookings.id))
 }
 
-/**
- * Job done. The state change and the Points are one transaction, and the
- * Points are written only if this very step moved the Booking to Job done
- * with a Member attached, so a Cancel or a second click at the same moment
- * can't produce Points for nothing or Points twice. The Points held for a
- * Reward are spent in the same transaction.
- */
+/** Job done. The state change and the Points are one transaction (finishWithPoints). */
 export async function markBookingDone(id: number, pointsInput: string, senderConfirmed: boolean): Promise<ChangeResult> {
   const [b] = await db().select().from(t.bookings).where(eq(t.bookings.id, id))
   if (!b) return { ok: false, error: 'This Booking no longer exists.' }
   const decision = markJobDone(b, pointsInput, senderConfirmed)
   if (!decision.ok) return decision
-  // Before this job restarts the 12 months, or Points that already ran out would come back.
-  if (b.memberId) await expirePoints(b.memberId)
 
-  const now = new Date()
-  const d = db()
   const sameReward = b.reward ? isNotNull(t.bookings.reward) : isNull(t.bookings.reward)
   const sameMember = b.memberId ? eq(t.bookings.memberId, b.memberId) : isNull(t.bookings.memberId)
-  const doneNow = and(eq(t.bookings.id, id), eq(t.bookings.state, 'done'), eq(t.bookings.doneAt, now), isNotNull(t.bookings.memberId))
-  const [updated] = await d.batch([
-    d.update(t.bookings)
+  const updated = await finishWithPoints(b, decision.points, (now) =>
+    db()
+      .update(t.bookings)
       .set({ state: 'done', doneAt: now, updatedAt: now })
       // Only if nothing changed since the decision above: still Requested, same Member, Reward neither added nor removed.
       // A Member attached meanwhile would otherwise get Job done with 0 Points.
       .where(and(eq(t.bookings.id, id), eq(t.bookings.state, 'requested'), sameMember, sameReward))
       .returning({ memberId: t.bookings.memberId }),
-    d.insert(t.pointsEntries)
-      .select(
-        d.select(pointsEntry({
-          memberId: sql`${t.bookings.memberId}`, kind: 'job', points: decision.points,
-          note: `Job done: ${b.ref}`, bookingId: t.bookings.id, createdAt: now,
-        })).from(t.bookings).where(sql`${doneNow} and ${decision.points} > 0`),
-      )
-      .onConflictDoNothing(),
-    d.insert(t.pointsEntries)
-      .select(
-        d.select(pointsEntry({
-          memberId: sql`${t.bookings.memberId}`, kind: 'reward', points: sql`-(${t.bookings.reward}->>'points')::int`,
-          note: `Reward used: ${b.reward?.percent}% off ${b.ref}`, bookingId: t.bookings.id, createdAt: now,
-        })).from(t.bookings).where(and(doneNow, isNotNull(t.bookings.reward))),
-      )
-      .onConflictDoNothing(),
-  ])
+  )
   if (updated.length === 0) return { ok: false, error: 'Someone changed this Booking a moment ago. Reload the page.' }
   const memberId = updated[0].memberId
   if (!memberId) return { ok: true, message: 'Marked Job done. No Member is attached, so no Points were given.' }
@@ -239,28 +205,6 @@ export async function getMember(id: string) {
     .from(t.members)
     .where(eq(t.members.id, id))
   return m ?? null
-}
-
-/**
- * Adds or removes Points by hand. The note shows in the Member's history.
- * Held Points can't be removed. The check is part of the insert, made while the
- * Member is locked, so nothing else at the same moment can take them below 0.
- * False if it would have.
- */
-export async function adjustPoints(memberId: string, points: number, note: string): Promise<boolean> {
-  // Before these Points restart the 12 months, or ones that already ran out would come back.
-  await expirePoints(memberId)
-  const d = db()
-  const insert = d
-    .insert(t.pointsEntries)
-    .select(
-      d.select(pointsEntry({
-        memberId: t.members.id, kind: 'adjust', points, note, createdAt: new Date(),
-      })).from(t.members).where(and(eq(t.members.id, memberId), sql`${availablePoints(memberId)} + ${points} >= 0`)),
-    )
-    .returning({ id: t.pointsEntries.id })
-  const [, rows] = await d.batch([lockMember(memberId), insert])
-  return rows.length > 0
 }
 
 /**

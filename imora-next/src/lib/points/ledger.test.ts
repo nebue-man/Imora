@@ -1,12 +1,13 @@
 import { before, beforeEach, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { eq } from 'drizzle-orm'
-import { adjustPoints, attachMember, cancelBookingById, getBooking, markBookingDone } from '../bookings/db.ts'
+import { attachMember, cancelBookingById, getBooking, markBookingDone } from '../bookings/db.ts'
 import { db } from '../db/client.ts'
 import { members } from '../db/schema.ts'
 import { addMember, book, clearTables, timePasses, useTestDatabase } from '../db/testing.ts'
-import { ensureWelcomeReward, pointsHistory } from '../members/rewards-db.ts'
-import { applyRewardToBooking, pointsStanding, releaseRewards, removeReward, rewardLevels } from './db.ts'
+import { ensureWelcomeReward } from '../members/rewards-db.ts'
+import { rewardLevels } from '../rewards/db.ts'
+import { adjustPoints, applyRewardToBooking, pointsOf, releaseRewards, removeReward } from './ledger.ts'
 
 before(useTestDatabase)
 beforeEach(async () => {
@@ -15,10 +16,10 @@ beforeEach(async () => {
 })
 
 const standing = async () => {
-  const { available, held } = await pointsStanding('amal')
+  const { available, held } = await pointsOf('amal')
   return { available, held }
 }
-const expiredEntries = async () => (await pointsHistory('amal')).filter((e) => e.note === 'Points expired')
+const expiredEntries = async () => (await pointsOf('amal')).history.filter((e) => e.note === 'Points expired')
 const finishJob = async (points: string) => markBookingDone(await book('amal'), points, false)
 const bookWithReward = async () => {
   const id = await book('amal')
@@ -39,6 +40,22 @@ test('a Reward holds its Points, so they can’t be used on a second Booking', a
   assert.equal((await applyRewardToBooking(id, 1)).ok, false)
 })
 
+test('Points held by a Booking past its 60 days are free again, whoever looks first', async () => {
+  await adjustPoints('amal', 12, 'start')
+  await bookWithReward()
+  await timePasses('61 days')
+  assert.deepEqual(await standing(), { available: 12, held: 0 })
+
+  await bookWithReward()
+  await timePasses('61 days')
+  assert.equal(await adjustPoints('amal', -12, 'all of them'), true)
+
+  await adjustPoints('amal', 10, 'again')
+  await bookWithReward()
+  await timePasses('61 days')
+  await bookWithReward()
+})
+
 test('taking the Reward off puts the price back and frees the Points', async () => {
   await adjustPoints('amal', 12, 'start')
   const id = await bookWithReward()
@@ -51,7 +68,7 @@ test('taking the Reward off puts the price back and frees the Points', async () 
 
 test('Points expire once, 12 months after the last Job done', async () => {
   await finishJob('5')
-  assert.ok((await pointsStanding('amal')).lastDay)
+  assert.ok((await pointsOf('amal')).lastDay)
   await timePasses('11 months')
   assert.deepEqual(await standing(), { available: 5, held: 0 })
   await timePasses('2 months')
@@ -63,8 +80,8 @@ test('Points expire once, 12 months after the last Job done', async () => {
 test('with no Job done yet, Welcome Points don’t expire', async () => {
   await ensureWelcomeReward({ id: 'amal', email: 'amal@example.com', phone: '94770000001' })
   await timePasses('3 years')
-  assert.equal((await pointsStanding('amal')).available, 2)
-  assert.equal((await pointsStanding('amal')).lastDay, null)
+  assert.equal((await pointsOf('amal')).available, 2)
+  assert.equal((await pointsOf('amal')).lastDay, null)
 })
 
 test('Points added later restart the 12 months for the whole balance', async () => {
@@ -77,8 +94,9 @@ test('Points added later restart the 12 months for the whole balance', async () 
 
 test('held Points don’t expire; once freed, they expire that day', async () => {
   await finishJob('16')
+  await timePasses('11 months 15 days')
   const id = await bookWithReward()
-  await timePasses('13 months')
+  await timePasses('40 days')
   assert.deepEqual(await standing(), { available: 0, held: 10 })
   await cancelBookingById(id)
   assert.deepEqual(await standing(), { available: 0, held: 0 })
@@ -92,6 +110,14 @@ test('a late Job done spends its held Points but doesn’t bring back expired on
   const id = await bookWithReward()
   await timePasses('13 months')
   assert.equal((await markBookingDone(id, '', true)).ok, true)
+  assert.deepEqual(await standing(), { available: 1, held: 0 })
+})
+
+test('a new Job done doesn’t save old Points that an overdue Booking still held', async () => {
+  await finishJob('10')
+  await bookWithReward()
+  await timePasses('13 months')
+  await finishJob('1')
   assert.deepEqual(await standing(), { available: 1, held: 0 })
 })
 
@@ -122,5 +148,5 @@ test('deleting an account keeps its Bookings, open ones at their price without t
   const { booking } = (await getBooking(open))!
   assert.deepEqual([booking.memberId, booking.reward, booking.total], [null, null, 100000])
   assert.equal((await getBooking(done))!.booking.state, 'done')
-  assert.deepEqual(await pointsHistory('amal'), [])
+  assert.deepEqual((await pointsOf('amal')).history, [])
 })

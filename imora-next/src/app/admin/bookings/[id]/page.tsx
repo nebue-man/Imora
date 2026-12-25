@@ -2,10 +2,11 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { requireAdmin } from '@/lib/admin/session'
 import { attachAction, cancelAction, detachAction, keepOpenAction, markDoneAction, removeRewardAction, addRewardAction } from '@/lib/bookings/actions'
-import { closeStaleBookings, findMembers, getBooking } from '@/lib/bookings/db'
+import { findMembers, getBooking } from '@/lib/bookings/db'
 import { AUTO_CLOSE_DAYS, closesOn, POINTS_PER_JOB, SOURCE_LABEL, STATE_LABEL } from '@/lib/bookings/rules'
 import { displayPhone } from '@/lib/members/phone'
-import { pointsStanding, rewardLevels } from '@/lib/rewards/db'
+import { pointsOf } from '@/lib/points/ledger'
+import { rewardLevels } from '@/lib/rewards/db'
 import { pointsText, rewardLabel, rewardProgress } from '@/lib/rewards/rules'
 import { formatLKR } from '@/lib/services/pricing'
 import { AdminBar } from '@/components/admin/AdminBar'
@@ -26,7 +27,6 @@ export default async function BookingAdminPage({
   const id = Number((await params).id)
   if (!Number.isInteger(id) || id < 1) notFound()
   const { note, saved, find } = await searchParams
-  await closeStaleBookings()
   const row = await getBooking(id)
   if (!row) notFound()
   const { booking: b, member, pointsEarned } = row
@@ -35,7 +35,7 @@ export default async function BookingAdminPage({
   const candidates = !member && lookFor ? await findMembers(lookFor, 10) : []
 
   const canAddReward = b.state === 'requested' && member && !b.reward
-  const [standing, levels] = canAddReward ? await Promise.all([pointsStanding(member.id), rewardLevels()]) : [null, []]
+  const [standing, levels] = canAddReward ? await Promise.all([pointsOf(member.id), rewardLevels()]) : [null, []]
   const usable = standing ? rewardProgress(levels, standing.available).usable : []
 
   return (

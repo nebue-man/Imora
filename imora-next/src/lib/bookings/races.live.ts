@@ -7,9 +7,9 @@ import { eq, like, sql } from 'drizzle-orm'
 import { db } from '../db/client.ts'
 import { bookings, members, pointsEntries } from '../db/schema.ts'
 import { addMember, book } from '../db/testing.ts'
-import { pointsHistory } from '../members/rewards-db.ts'
-import { applyRewardToBooking, pointsStanding, rewardLevels } from '../rewards/db.ts'
-import { adjustPoints, cancelBookingById, getBooking, markBookingDone } from './db.ts'
+import { adjustPoints, applyRewardToBooking, pointsOf } from '../points/ledger.ts'
+import { rewardLevels } from '../rewards/db.ts'
+import { cancelBookingById, getBooking, markBookingDone } from './db.ts'
 
 const PREVIEW_HOST = 'ep-bitter-brook'
 if (!new URL(process.env.DATABASE_URL ?? 'none://').hostname.startsWith(PREVIEW_HOST)) {
@@ -19,7 +19,7 @@ if (!new URL(process.env.DATABASE_URL ?? 'none://').hostname.startsWith(PREVIEW_
 const ID = `live-test-${Date.now()}`
 const newBooking = () => book(ID)
 const times = <T>(n: number, run: () => Promise<T>) => Promise.all(Array.from({ length: n }, run))
-const entries = async (note: RegExp) => (await pointsHistory(ID)).filter((e) => note.test(e.note)).map((e) => e.points)
+const entries = async (note: RegExp) => (await pointsOf(ID)).history.filter((e) => note.test(e.note)).map((e) => e.points)
 
 /** Also clears what an interrupted run left behind. */
 async function removeTestData() {
@@ -39,7 +39,7 @@ test('the same Points can’t be held for several Bookings at once', async () =>
   const ids = await times(5, newBooking)
   const results = await Promise.all(ids.map((id) => applyRewardToBooking(id, level.id)))
   assert.equal(results.filter((r) => r.ok).length, 1)
-  assert.deepEqual(await pointsStanding(ID).then(({ available, held }) => [available, held]), [0, level.points])
+  assert.deepEqual(await pointsOf(ID).then(({ available, held }) => [available, held]), [0, level.points])
 })
 
 test('Job done pressed several times at once gives its Points once', async () => {
@@ -67,7 +67,7 @@ test('several page loads expire the same Points once', async () => {
   const back = sql`interval '13 months'`
   await db().update(bookings).set({ updatedAt: sql`${bookings.updatedAt} - ${back}`, doneAt: sql`${bookings.doneAt} - ${back}` }).where(eq(bookings.memberId, ID))
   await db().update(pointsEntries).set({ createdAt: sql`${pointsEntries.createdAt} - ${back}` }).where(eq(pointsEntries.memberId, ID))
-  await times(5, () => pointsStanding(ID))
+  await times(5, () => pointsOf(ID))
   assert.equal((await entries(/^Points expired$/)).length, 1)
-  assert.equal((await pointsStanding(ID)).available, 0)
+  assert.equal((await pointsOf(ID)).available, 0)
 })

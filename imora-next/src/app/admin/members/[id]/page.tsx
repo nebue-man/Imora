@@ -2,12 +2,11 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { requireAdmin } from '@/lib/admin/session'
 import { adjustPointsAction, changePhoneAction } from '@/lib/bookings/actions'
-import { bookingsForMember, closeStaleBookings, getMember } from '@/lib/bookings/db'
+import { bookingsForMember, getMember } from '@/lib/bookings/db'
 import { STATE_LABEL } from '@/lib/bookings/rules'
-import { MAX_ADJUSTMENT } from '@/lib/bookings/validate'
+import { MAX_ADJUSTMENT } from '@/lib/points/adjustment'
 import { displayPhone } from '@/lib/members/phone'
-import { pointsHistory } from '@/lib/members/rewards-db'
-import { pointsStanding } from '@/lib/rewards/db'
+import { pointsOf } from '@/lib/points/ledger'
 import { formatDay } from '@/lib/services/day'
 import { formatLKR } from '@/lib/services/pricing'
 import { AdminBar } from '@/components/admin/AdminBar'
@@ -21,10 +20,7 @@ export default async function MemberAdminPage({ params }: { params: Promise<{ id
   const { id } = await params
   const member = await getMember(id)
   if (!member) notFound()
-  await closeStaleBookings()
-  // First, so Points that expire now are already in the history below.
-  const { available, held, lastDay } = await pointsStanding(id)
-  const [history, bookings] = await Promise.all([pointsHistory(id), bookingsForMember(id)])
+  const [{ available, held, lastDay, history }, bookings] = await Promise.all([pointsOf(id), bookingsForMember(id)])
 
   return (
     <>

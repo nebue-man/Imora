@@ -1,8 +1,8 @@
 import 'server-only'
-import { desc, eq, inArray } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import { db } from '../db/client.ts'
-import { pointsEntries, welcomeFingerprints } from '../db/schema.ts'
-import { expirePoints } from '../rewards/db.ts'
+import { welcomeFingerprints } from '../db/schema.ts'
+import { giveWelcomePoints } from '../points/ledger.ts'
 import { welcomeFingerprints as fingerprintsOf, welcomeReward } from './welcome.ts'
 
 export function fingerprintSecret(): string {
@@ -40,21 +40,6 @@ async function grantWelcomeReward(member: { id: string; email: string; phone: st
     await remember
     return
   }
-  // Before these Points restart the 12 months, or ones that already ran out would come back.
-  await expirePoints(member.id)
-  // One batch, so the Points and the fingerprints are saved together or not at all.
-  // The unique index allows one Welcome entry per Member, so a repeated confirmation can't add a second.
-  await db().batch([
-    db().insert(pointsEntries).values({ memberId: member.id, kind: 'welcome', points, note: 'Welcome reward' }).onConflictDoNothing(),
-    remember,
-  ])
-}
-
-/** A Member's Points history, newest first. */
-export async function pointsHistory(memberId: string) {
-  return db()
-    .select({ id: pointsEntries.id, points: pointsEntries.points, note: pointsEntries.note, createdAt: pointsEntries.createdAt })
-    .from(pointsEntries)
-    .where(eq(pointsEntries.memberId, memberId))
-    .orderBy(desc(pointsEntries.createdAt), desc(pointsEntries.id))
+  // Together, so the Points and the fingerprints are saved or neither is.
+  await giveWelcomePoints(member.id, points, remember)
 }

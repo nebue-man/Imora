@@ -2,14 +2,15 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Field, MemberForm } from '@/components/members/MemberForm'
 import { changeEmailAction, deleteAccountAction, signOutAction, updateProfileAction } from '@/lib/members/actions'
-import { ensureWelcomeReward, pointsHistory } from '@/lib/members/rewards-db'
+import { ensureWelcomeReward } from '@/lib/members/rewards-db'
 import { requireMember } from '@/lib/members/session'
 import { displayPhone } from '@/lib/members/phone'
-import { bookingsForMember, closeStaleBookings } from '@/lib/bookings/db'
+import { bookingsForMember } from '@/lib/bookings/db'
 import { STATE_LABEL } from '@/lib/bookings/rules'
-import { pointsStanding, rewardLevels } from '@/lib/rewards/db'
+import { rewardLevels } from '@/lib/rewards/db'
 import { pointsText, rewardLabel, rewardProgress } from '@/lib/rewards/rules'
-import { POINTS_LAST_MONTHS } from '@/lib/rewards/expiry'
+import { POINTS_LAST_MONTHS } from '@/lib/points/expiry'
+import { pointsOf } from '@/lib/points/ledger'
 import { formatDay } from '@/lib/services/day'
 import { formatLKR } from '@/lib/services/pricing'
 
@@ -22,11 +23,8 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   const member = await requireMember()
   // Catches a Welcome reward whose first try failed at confirmation. Does nothing once decided.
   await ensureWelcomeReward(member).catch((e) => console.error('[members] Welcome reward retry failed', e))
-  await closeStaleBookings().catch((e) => console.error('[bookings] auto-close failed', e))
-  // First, so Points that expire now are already in the history below.
-  const { available, held, lastDay } = await pointsStanding(member.id)
-  const [history, bookings, levels, { welcome }] = await Promise.all([
-    pointsHistory(member.id), bookingsForMember(member.id), rewardLevels(), searchParams,
+  const [{ available, held, lastDay, history }, bookings, levels, { welcome }] = await Promise.all([
+    pointsOf(member.id), bookingsForMember(member.id), rewardLevels(), searchParams,
   ])
   const { usable, next } = rewardProgress(levels, available)
   const holding = bookings.filter((b) => b.state === 'requested' && b.reward)

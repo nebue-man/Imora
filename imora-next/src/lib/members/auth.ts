@@ -10,7 +10,7 @@ import * as t from '@/lib/db/schema'
 import { confirmEmailText, resetPasswordText, sendEmail } from './email'
 import { PASSWORD_MAX, PASSWORD_MIN } from './join'
 import { normalizePhone } from './phone'
-import { releaseRewards } from '@/lib/rewards/db'
+import { releaseRewards } from '@/lib/points/ledger'
 import { ensureWelcomeReward } from './rewards-db'
 
 // Member sign-in (ADR 0002). Entirely separate from the Admin's own login:
