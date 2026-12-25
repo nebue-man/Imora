@@ -1,4 +1,4 @@
-import { discountLabel, resolveBasket, type BasketLine } from '../services/basket.ts'
+import { discountLabel, MAX_QUANTITY, resolveBasket, type BasketLine } from '../services/basket.ts'
 import type { Catalog, Day } from '../services/types.ts'
 
 // Turning a Basket into a Booking record. Used by the browser (the reference)
@@ -34,7 +34,6 @@ export type BookingFromBasket = { ok: true; items: BookingItem[]; total: number 
 
 /** More lines than any real Basket holds: refuse rather than price a flood. */
 export const MAX_LINES = 50
-export const MAX_QUANTITY = 99
 
 const isQuantity = (q: unknown): q is number => Number.isInteger(q) && (q as number) >= 1 && (q as number) <= MAX_QUANTITY
 

@@ -1,8 +1,8 @@
 'use client'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { newBookingRef } from '@/lib/bookings/record'
-import { rewardFor, rewardLabel, totalAfter, type MemberPoints } from '@/lib/rewards/rules'
-import { bookingMessage } from '@/lib/services/basket'
+import { markSent, prepareSend, saveBooking, trackSave, unsavedRefs, type BookingSend, type Saves } from '@/lib/bookings/send'
+import { rewardLabel, type MemberPoints } from '@/lib/rewards/rules'
+import { MAX_QUANTITY } from '@/lib/services/basket'
 import { formatLKR } from '@/lib/services/pricing'
 import { WA_NUMBER } from '@/lib/constants'
 import { useBasket } from './BasketProvider'
@@ -63,36 +63,39 @@ export default function Basket() {
   }, [isOpen, refreshPoints])
   const [pickedId, setPickedId] = useState<number | null>(null)
 
-  // One reference per Basket: a new one whenever its contents or Reward change, so sending
-  // the same Basket twice saves one Booking, and a changed Basket saves a new one.
-  const [ref, setRef] = useState<string | null>(null)
-  const linesKey = JSON.stringify([basket.lines, pickedId])
+  // What the button sends: the message and the saved Booking, always as one (see send.ts).
+  const [send, setSend] = useState<BookingSend | null>(null)
   useEffect(() => {
-    setRef(newBookingRef())
-  }, [linesKey])
+    const next = prepareSend(send, basket, points, pickedId)
+    setSend(next)
+    // A picked Reward that can't be used is unpicked, so it doesn't come back by itself later.
+    if (next) setPickedId(next.levelId)
+  }, [send, basket, points, pickedId])
+  const [saves, setSaves] = useState<Saves>({})
+  const unsaved = unsavedRefs(saves)
 
-  // What was last sent. Its Points are held, so that Booking keeps its Reward even though
-  // they no longer count as free. Any change makes a new Booking, which needs free Points.
-  const [sent, setSent] = useState<{ ref: string; levelId: number | null } | null>(null)
-  const sentWithReward = sent !== null && sent.ref === ref && sent.levelId === pickedId
-  const level = (points?.signedIn && points.levels.find((l) => l.id === pickedId && (l.points <= points.available || sentWithReward))) || null
-  const picked = level && rewardFor(level, basket.total)
-  const reward = picked && picked.off > 0 ? picked : null
+  const reward = send?.reward ?? null
+  const level = (points?.signedIn && points.levels.find((l) => l.id === send?.levelId)) || null
+  const href = `https://wa.me/${WA_NUMBER}${send ? `?text=${encodeURIComponent(send.message)}` : ''}`
 
-  const href = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(bookingMessage(basket, ref ?? undefined, reward))}`
-
-  // Saves the Booking while WhatsApp opens. keepalive lets it finish even if this
-  // tab is left. A failed save never blocks the WhatsApp message.
-  const saveBooking = () => {
-    if (!ref) return
-    setSent({ ref, levelId: reward && level ? level.id : null })
-    fetch('/api/bookings', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ref, lines: basket.lines, reward: reward ? level?.id : undefined }),
-      keepalive: true,
-    }).then(refreshPoints).catch(() => {})
+  // Runs while the link opens WhatsApp, so a failed save never blocks the message.
+  const onSend = async () => {
+    if (!send) return
+    setSend(markSent(send))
+    // Its Points are taken now, so a quick change to the Basket can't use them twice.
+    const { reward, sent } = send
+    if (reward && !sent) setPoints((p) => (p?.signedIn ? { ...p, available: p.available - reward.points, held: p.held + reward.points } : p))
+    const saved = await saveBooking(send)
+    setSaves((s) => trackSave(s, send.ref, saved))
+    refreshPoints()
   }
+
+  const unsavedNote = unsaved.length > 0 && (
+    <p className="bk-unsaved" role="alert">
+      We couldn&rsquo;t save {unsaved.length === 1 ? 'booking' : 'bookings'} {unsaved.join(', ')} on our side. Please still
+      send the WhatsApp message, and we&rsquo;ll add it from there.
+    </p>
+  )
 
   return (
     <>
@@ -131,7 +134,10 @@ export default function Basket() {
         {!ready && lines.length > 0 ? (
           <p className="bk-empty">Loading today’s prices…</p>
         ) : basket.items.length === 0 ? (
-          <p className="bk-empty">Nothing here yet. Add packages or services from any service page.</p>
+          <>
+            <p className="bk-empty">Nothing here yet. Add packages or services from any service page.</p>
+            {unsavedNote && <div className="bk-foot">{unsavedNote}</div>}
+          </>
         ) : (
           <>
             <ul className="bk-items">
@@ -162,6 +168,7 @@ export default function Basket() {
                         <span>{i.quantity}</span>
                         <button
                           type="button"
+                          disabled={i.quantity >= MAX_QUANTITY}
                           onClick={() => dispatch({ type: 'setQuantity', kind: i.kind, id: i.id, quantity: i.quantity + 1 })}
                           aria-label="One more"
                         >
@@ -192,11 +199,12 @@ export default function Basket() {
               )}
               <div className="bk-total">
                 <span>Total</span>
-                <b>{formatLKR(totalAfter(basket.total, reward))}</b>
+                <b>{formatLKR(send?.total ?? basket.total)}</b>
               </div>
-              <a className="bk-send" href={href} target="_blank" rel="noopener noreferrer" onClick={saveBooking}>
+              <a className="bk-send" href={href} target="_blank" rel="noopener noreferrer" onClick={onSend}>
                 Send booking on WhatsApp ↗
               </a>
+              {unsavedNote}
               <p className="bk-small">
                 We&rsquo;ll confirm your date and how to pay on WhatsApp. Nothing is charged here.
               </p>

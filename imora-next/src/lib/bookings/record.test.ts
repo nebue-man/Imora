@@ -63,8 +63,14 @@ test('anything that isn’t a list of Basket lines is refused', () => {
   assert.equal(bookingFromBasket(tooMany, catalog, '2027-03-15').ok, false)
 })
 
+test('a Basket can hold 100 or more of one item, up to 999', () => {
+  for (const quantity of [100, 999]) {
+    assert.equal(bookingFromBasket([{ kind: 'subService', id: 'extra-hour', quantity }], catalog, '2027-03-15').ok, true, String(quantity))
+  }
+})
+
 test('a quantity that isn’t a sensible whole number is refused', () => {
-  for (const quantity of [Number.NaN, Infinity, 1.5, 0, 1e9]) {
+  for (const quantity of [Number.NaN, Infinity, 1.5, 0, 1000]) {
     assert.equal(bookingFromBasket([{ kind: 'subService', id: 'extra-hour', quantity }], catalog, '2027-03-15').ok, false, String(quantity))
   }
 })

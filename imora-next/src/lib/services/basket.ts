@@ -13,6 +13,11 @@ export interface BasketLine {
   quantity: number
 }
 
+/** The most of one item in a Basket. The server refuses more, so the browser stops here too. */
+export const MAX_QUANTITY = 999
+
+const clampQuantity = (n: number) => Math.min(MAX_QUANTITY, Math.max(1, Math.floor(n)))
+
 export interface BasketState {
   lines: BasketLine[]
 }
@@ -36,11 +41,11 @@ export function basketReducer(state: BasketState, action: BasketAction): BasketS
       }
       if (!action.repeatable || action.kind === 'package') return state
       return {
-        lines: state.lines.map((l) => (l === existing ? { ...l, quantity: l.quantity + 1 } : l)),
+        lines: state.lines.map((l) => (l === existing ? { ...l, quantity: clampQuantity(l.quantity + 1) } : l)),
       }
     }
     case 'setQuantity': {
-      const quantity = Math.max(1, Math.floor(action.quantity))
+      const quantity = clampQuantity(action.quantity)
       return {
         lines: state.lines.map((l) => (same(l, action.kind, action.id) ? { ...l, quantity } : l)),
       }
@@ -50,7 +55,7 @@ export function basketReducer(state: BasketState, action: BasketAction): BasketS
     case 'clear':
       return { lines: [] }
     case 'replace':
-      return { lines: action.lines }
+      return { lines: action.lines.map((l) => ({ ...l, quantity: clampQuantity(l.quantity) })) }
   }
 }
 
@@ -101,7 +106,7 @@ export function resolveBasket(lines: BasketLine[], catalog: Catalog, today: Day)
       unit = priceFor({ kind: 'package', ...p }, discounts, today)
     }
 
-    const quantity = repeatable ? Math.max(1, line.quantity) : 1
+    const quantity = repeatable ? clampQuantity(line.quantity) : 1
     items.push({
       kind: line.kind, id: line.id, quantity, name, repeatable,
       lineOriginal: unit.original * quantity,

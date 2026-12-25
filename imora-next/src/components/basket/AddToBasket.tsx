@@ -1,5 +1,5 @@
 'use client'
-import type { LineKind } from '@/lib/services/basket'
+import { MAX_QUANTITY, type LineKind } from '@/lib/services/basket'
 import { useBasket } from './BasketProvider'
 
 interface Props {
@@ -44,6 +44,7 @@ export default function AddToBasket({ kind, id, name, repeatable }: Props) {
         <span aria-live="polite">{line.quantity}</span>
         <button
           type="button"
+          disabled={line.quantity >= MAX_QUANTITY}
           onClick={() => dispatch({ type: 'setQuantity', kind, id, quantity: line.quantity + 1 })}
           aria-label="One more"
         >

@@ -29,7 +29,7 @@ _Avoid_: checkout, cart, bill
 
 **Booking** — A request for Imora's work, on either side, sent over WhatsApp. It is kept on record as Requested until the **Shop owner** marks it **Job done** or Cancelled. Payment happens outside the website: a Booking is not a payment.
 
-**Booking reference** — A short code such as IM-7K3Q9P at the end of the WhatsApp message, matching the saved **Booking**, so the **Shop owner** can find it in the Admin.
+**Booking reference** — A short code such as IM-7K3Q9P at the end of the WhatsApp message, matching the saved **Booking**, so the **Shop owner** can find it in the Admin. Sending an unchanged **Basket** again from the same open page keeps its reference; any change to the items, Prices or **Reward** makes a new one.
 _Avoid_: order number, ticket
 
 **Job done** — The **Shop owner**'s mark on a **Booking** saying the work was delivered. Only a Job done earns **Points**.

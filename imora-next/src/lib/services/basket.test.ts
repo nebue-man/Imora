@@ -39,6 +39,18 @@ test('quantity can be changed but never drops below 1; remove and clear take lin
   assert.deepEqual(s.lines, [])
 })
 
+test('quantity stops at 999, however it got there', () => {
+  const item = { kind: 'subService', id: 'extra-hour' } as const
+  let s = basketReducer({ lines: [{ ...item, quantity: 998 }] }, { type: 'add', ...item, repeatable: true })
+  s = basketReducer(s, { type: 'add', ...item, repeatable: true })
+  assert.equal(s.lines[0].quantity, 999)
+  s = basketReducer(s, { type: 'setQuantity', ...item, quantity: 1000 })
+  assert.equal(s.lines[0].quantity, 999)
+  // e.g. saved in the browser by an older version of the site
+  s = basketReducer(s, { type: 'replace', lines: [{ ...item, quantity: 1500 }] })
+  assert.equal(s.lines[0].quantity, 999)
+})
+
 const sub = (id: string, price: number, over: Partial<SubService> = {}): SubService => ({
   id, service: 'photography', name: id, description: '', inclusions: [], price, repeatable: true, visible: true, ...over,
 })
