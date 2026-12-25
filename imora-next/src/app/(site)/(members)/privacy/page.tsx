@@ -21,7 +21,7 @@ export default function PrivacyPage() {
       <ul>
         <li>Your name, email address and WhatsApp number, so you can sign in and so we can match your Bookings to you.</li>
         <li>Your password, stored only in a scrambled form we can’t read back.</li>
-        <li>Your Points history: what you earned and spent, and when.</li>
+        <li>Your Points history: what you earned, spent or let expire, and when.</li>
         <li>A record of each Booking you send us: the reference, your name and WhatsApp number, what you booked, the prices, any Reward you used and the total.</li>
         <li>Whether you ticked “Send me offers”. We only email offers if you did, and you can untick it on your account page at any time.</li>
       </ul>

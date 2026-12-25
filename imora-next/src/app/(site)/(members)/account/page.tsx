@@ -9,6 +9,8 @@ import { bookingsForMember, closeStaleBookings } from '@/lib/bookings/db'
 import { STATE_LABEL } from '@/lib/bookings/rules'
 import { pointsStanding, rewardLevels } from '@/lib/rewards/db'
 import { pointsText, rewardLabel, rewardProgress } from '@/lib/rewards/rules'
+import { POINTS_LAST_MONTHS } from '@/lib/rewards/expiry'
+import { formatDay } from '@/lib/services/day'
 import { formatLKR } from '@/lib/services/pricing'
 
 export const metadata: Metadata = { title: 'My account | Imora' }
@@ -21,8 +23,10 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   // Catches a Welcome reward whose first try failed at confirmation. Does nothing once decided.
   await ensureWelcomeReward(member).catch((e) => console.error('[members] Welcome reward retry failed', e))
   await closeStaleBookings().catch((e) => console.error('[bookings] auto-close failed', e))
-  const [{ available, held }, history, bookings, levels, { welcome }] = await Promise.all([
-    pointsStanding(member.id), pointsHistory(member.id), bookingsForMember(member.id), rewardLevels(), searchParams,
+  // First, so Points that expire now are already in the history below.
+  const { available, held, lastDay } = await pointsStanding(member.id)
+  const [history, bookings, levels, { welcome }] = await Promise.all([
+    pointsHistory(member.id), bookingsForMember(member.id), rewardLevels(), searchParams,
   ])
   const { usable, next } = rewardProgress(levels, available)
   const holding = bookings.filter((b) => b.state === 'requested' && b.reward)
@@ -36,6 +40,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
         <b>{available}</b>
         <span>
           {available === 1 ? 'Point' : 'Points'} to use{held > 0 && `, and ${held} held for Bookings you’ve sent`}. Every finished job adds more.
+          {lastDay && <> Use them by <strong>{formatDay(lastDay)}</strong>, or finish another job by then to keep them longer.</>}
         </span>
       </div>
 
@@ -80,6 +85,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
 
       <section className="mb-section" aria-labelledby="h-history">
         <h2 id="h-history">Points history</h2>
+        <p className="mb-lead">Points last {POINTS_LAST_MONTHS} months after your latest finished job, or after Points were last added if that’s later. Points held for a Booking don’t expire.</p>
         {history.length === 0 && holding.length === 0 ? (
           <p className="mb-lead">No Points yet. Your first finished job will show here.</p>
         ) : (

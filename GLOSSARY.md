@@ -43,7 +43,7 @@ _Avoid_: order number, ticket
 **Member** — A customer who chose to join with an account. One email address and one phone number each belong to at most one Member. Booking without being a Member stays possible.
 _Avoid_: user, account holder
 
-**Points** — A **Member**'s balance, earned from **Job done** Bookings on either side and spent on **Rewards**. Points chosen for a Reward are held until that Booking is Job done or Cancelled, and held Points never expire.
+**Points** — A **Member**'s balance, earned from **Job done** Bookings on either side and spent on **Rewards**. Points chosen for a Reward are held until that Booking is Job done or Cancelled, and held Points never expire. The rest expire 12 months after the Member's last Job done, or after Points were last added if that is later.
 _Avoid_: royalty points, credits
 
 **Welcome reward** — **Points** a **Member** receives for joining. An email address or phone number earns it only once, ever, even after the account is deleted.

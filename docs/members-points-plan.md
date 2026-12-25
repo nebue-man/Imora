@@ -89,3 +89,13 @@ Database: the new tables are in `drizzle/0001_members.sql`. `npm run db:setup` a
 - **Discounts** can apply to Everything. A fixed amount comes off each item, not off the whole Basket.
 - **Not in /admin yet:** the Welcome reward and Points per job are still set in code.
 - Database: `drizzle/0003_rewards.sql`, which also adds the two placeholder levels. Applied to the **preview** database on 2026-12-25. Live gets it from `npm run db:setup` against the live database when this goes to `main`.
+
+## Stage 4 notes (done in code on 2026-12-25)
+
+- **When.** Points can be used through the same calendar day 12 months after the last Job done, in Sri Lankan time (`src/lib/rewards/expiry.ts`).
+- **Two cases the plan didn't cover** (chosen in code, for the owner to confirm): with no Job done yet, Points such as the Welcome reward don't expire; and Points added after the last job, for example by hand, restart the 12 months for the whole balance.
+- **Held Points** don't expire. If their Booking is Cancelled, or the Reward removed, after the 12 months are over, they expire then.
+- **Finished work attached to a Member later** earns nothing, so it doesn't restart or start the 12 months either.
+- **No scheduled job.** Points that ran out are written off the next time anything reads the Member's Points (My account, the Basket, /admin), and before a Job done restarts the 12 months. The history entry is dated the day they ran out, or the day a Cancelled Booking stopped holding them.
+- **My account** shows the last day to use them; so does the Member's page in /admin. No email is sent about it (agreed: only two emails exist).
+- No database change.

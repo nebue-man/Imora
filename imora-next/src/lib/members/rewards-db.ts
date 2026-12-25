@@ -2,6 +2,7 @@ import 'server-only'
 import { desc, eq, inArray } from 'drizzle-orm'
 import { db } from '@/lib/db/client'
 import { pointsEntries, welcomeFingerprints } from '@/lib/db/schema'
+import { expirePoints } from '@/lib/rewards/db'
 import { welcomeFingerprints as fingerprintsOf, welcomeReward } from './welcome'
 
 export function fingerprintSecret(): string {
@@ -39,6 +40,8 @@ async function grantWelcomeReward(member: { id: string; email: string; phone: st
     await remember
     return
   }
+  // Before these Points restart the 12 months, or ones that already ran out would come back.
+  await expirePoints(member.id)
   // One batch, so the Points and the fingerprints are saved together or not at all.
   // The unique index allows one Welcome entry per Member, so a repeated confirmation can't add a second.
   await db().batch([

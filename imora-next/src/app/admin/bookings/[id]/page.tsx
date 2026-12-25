@@ -121,7 +121,7 @@ export default async function BookingAdminPage({
             {b.reward ? (
               <>
                 <p className="ad-hint">
-                  {pointsText(b.reward.points)} {b.reward.points === 1 ? 'is' : 'are'} held for this Booking: spent at Job done, or free again if it’s Cancelled.
+                  {pointsText(b.reward.points)} {b.reward.points === 1 ? 'is' : 'are'} held for this Booking: spent at Job done, or free again if it’s Cancelled (unless they would have expired by now).
                   Removing the Reward puts the total back to {formatLKR(b.total + b.reward.off)}.
                 </p>
                 <ActionForm action={removeRewardAction.bind(null, b.id)} submitLabel="Remove Reward" inline danger />

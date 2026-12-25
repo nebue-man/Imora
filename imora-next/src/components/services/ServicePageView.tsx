@@ -1,15 +1,14 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import AddToBasket from '@/components/basket/AddToBasket'
+import { formatDay } from '@/lib/services/day'
 import { formatLKR, type PriceResult } from '@/lib/services/pricing'
 import type { Discount } from '@/lib/services/types'
 import type { ServicePageData } from '@/lib/services'
 
-const dayLabel = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
-
 function describeDiscount(d: Discount): string {
   const amount = d.kind === 'percent' ? `${d.value}% off` : `${formatLKR(d.value)} off`
-  const until = d.endsOn ? ` · until ${dayLabel.format(new Date(`${d.endsOn}T00:00:00Z`))}` : ''
+  const until = d.endsOn ? ` · until ${formatDay(d.endsOn)}` : ''
   return `${amount}${until}`
 }
 

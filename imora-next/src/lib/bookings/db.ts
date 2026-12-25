@@ -7,7 +7,7 @@ import * as t from '@/lib/db/schema'
 import { normalizePhone } from '@/lib/members/phone'
 import { fingerprintSecret } from '@/lib/members/rewards-db'
 import { welcomeFingerprints } from '@/lib/members/welcome'
-import { availablePoints, lockMember, withoutReward } from '@/lib/rewards/db'
+import { availablePoints, expirePoints, lockMember, pointsEntry, withoutReward } from '@/lib/rewards/db'
 import { pointsText } from '@/lib/rewards/rules'
 import { newBookingRef, type BookingItem } from './record'
 import { AUTO_CLOSE_DAYS, autoCloseCutoff, cancelBooking, markJobDone, type BookingSource, type BookingState, type ChangeResult } from './rules'
@@ -110,6 +110,8 @@ export async function markBookingDone(id: number, pointsInput: string, senderCon
   if (!b) return { ok: false, error: 'This Booking no longer exists.' }
   const decision = markJobDone(b, pointsInput, senderConfirmed)
   if (!decision.ok) return decision
+  // Before this job restarts the 12 months, or Points that already ran out would come back.
+  if (b.memberId) await expirePoints(b.memberId)
 
   const now = new Date()
   const d = db()
@@ -125,29 +127,18 @@ export async function markBookingDone(id: number, pointsInput: string, senderCon
       .returning({ memberId: t.bookings.memberId }),
     d.insert(t.pointsEntries)
       .select(
-        // Every column, in table order (Drizzle's rule for insert-from-select).
-        d.select({
-          id: sql<number>`nextval(pg_get_serial_sequence('points_entries', 'id'))`.as('id'),
-          memberId: sql<string>`${t.bookings.memberId}`.as('member_id'),
-          kind: sql<'job'>`'job'`.as('kind'),
-          points: sql<number>`${decision.points}::int`.as('points'),
-          note: sql<string>`${'Job done: ' + b.ref}`.as('note'),
-          bookingId: t.bookings.id,
-          createdAt: sql<Date>`${now.toISOString()}::timestamptz`.as('created_at'),
-        }).from(t.bookings).where(sql`${doneNow} and ${decision.points} > 0`),
+        d.select(pointsEntry({
+          memberId: sql`${t.bookings.memberId}`, kind: 'job', points: decision.points,
+          note: `Job done: ${b.ref}`, bookingId: t.bookings.id, createdAt: now,
+        })).from(t.bookings).where(sql`${doneNow} and ${decision.points} > 0`),
       )
       .onConflictDoNothing(),
     d.insert(t.pointsEntries)
       .select(
-        d.select({
-          id: sql<number>`nextval(pg_get_serial_sequence('points_entries', 'id'))`.as('id'),
-          memberId: sql<string>`${t.bookings.memberId}`.as('member_id'),
-          kind: sql<'reward'>`'reward'`.as('kind'),
-          points: sql<number>`-(${t.bookings.reward}->>'points')::int`.as('points'),
-          note: sql<string>`${`Reward used: ${b.reward?.percent}% off ${b.ref}`}`.as('note'),
-          bookingId: t.bookings.id,
-          createdAt: sql<Date>`${now.toISOString()}::timestamptz`.as('created_at'),
-        }).from(t.bookings).where(and(doneNow, isNotNull(t.bookings.reward))),
+        d.select(pointsEntry({
+          memberId: sql`${t.bookings.memberId}`, kind: 'reward', points: sql`-(${t.bookings.reward}->>'points')::int`,
+          note: `Reward used: ${b.reward?.percent}% off ${b.ref}`, bookingId: t.bookings.id, createdAt: now,
+        })).from(t.bookings).where(and(doneNow, isNotNull(t.bookings.reward))),
       )
       .onConflictDoNothing(),
   ])
@@ -261,16 +252,9 @@ export async function adjustPoints(memberId: string, points: number, note: strin
   const insert = d
     .insert(t.pointsEntries)
     .select(
-      // Every column, in table order (Drizzle's rule for insert-from-select).
-      d.select({
-        id: sql<number>`nextval(pg_get_serial_sequence('points_entries', 'id'))`.as('id'),
-        memberId: t.members.id,
-        kind: sql<'adjust'>`'adjust'`.as('kind'),
-        points: sql<number>`${points}::int`.as('points'),
-        note: sql<string>`${note}`.as('note'),
-        bookingId: sql<number | null>`null::int`.as('booking_id'),
-        createdAt: sql<Date>`now()`.as('created_at'),
-      }).from(t.members).where(and(eq(t.members.id, memberId), sql`${availablePoints(memberId)} + ${points} >= 0`)),
+      d.select(pointsEntry({
+        memberId: t.members.id, kind: 'adjust', points, note, createdAt: new Date(),
+      })).from(t.members).where(and(eq(t.members.id, memberId), sql`${availablePoints(memberId)} + ${points} >= 0`)),
     )
     .returning({ id: t.pointsEntries.id })
   const [, rows] = await d.batch([lockMember(memberId), insert])

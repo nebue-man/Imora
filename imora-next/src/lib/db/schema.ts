@@ -169,7 +169,7 @@ export const bookings = pgTable(
     /** Closed by the 60-day rule rather than by the owner. */
     closedAutomatically: boolean('closed_automatically').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    /** Last activity; Requested Bookings quiet for 60 days close themselves. */
+    /** Last activity; Requested Bookings quiet for 60 days close themselves. Later than done_at only if a Member was attached afterwards. */
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
     doneAt: timestamp('done_at', { withTimezone: true }),
     cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
@@ -186,8 +186,8 @@ export const rewardLevels = pgTable('reward_levels', {
   maxOff: integer('max_off').notNull(),
 })
 
-/** Why a Points entry exists. 'reward' is Points spent on a Reward at Job done. */
-export type PointsKind = 'welcome' | 'job' | 'adjust' | 'reward'
+/** Why a Points entry exists. 'reward' is Points spent on a Reward at Job done; 'expired' is Points not used in time. */
+export type PointsKind = 'welcome' | 'job' | 'adjust' | 'reward' | 'expired'
 
 /** A Member's Points history: every change is one row, and the balance is the sum. */
 export const pointsEntries = pgTable(
