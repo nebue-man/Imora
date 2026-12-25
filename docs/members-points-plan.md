@@ -95,7 +95,7 @@ Database: the new tables are in `drizzle/0001_members.sql`. `npm run db:setup` a
 - **When.** Points can be used through the same calendar day 12 months after the last Job done, in Sri Lankan time (`src/lib/points/expiry.ts`).
 - **Two cases the plan didn't cover** (confirmed by the owner on 2026-12-25): with no Job done yet, Points such as the Welcome reward don't expire; and Points added after the last job, for example by hand, restart the 12 months for the whole balance.
 - **Held Points** don't expire. If their Booking is Cancelled, or the Reward removed, after the 12 months are over, they expire then.
-- **Finished work attached to a Member later** earns nothing, so it doesn't restart or start the 12 months either.
+- **Finished work attached to a Member later** earns nothing, so it doesn't restart or start the 12 months either. Each Booking records whether its job counted (`job_counted`). A job done with 0 Points does count (confirmed by the owner on 2026-12-25).
 - **No scheduled job.** Points that ran out are written off the next time anything reads the Member's Points (My account, the Basket, /admin), and before a Job done restarts the 12 months. The history entry is dated the day they ran out, or the day a Cancelled Booking stopped holding them.
 - **My account** shows the last day to use them; so does the Member's page in /admin. No email is sent about it (agreed: only two emails exist).
-- No database change.
+- Database: `drizzle/0004_job_counted.sql`, applied to the **preview** database on 2026-12-25. Live gets it from `npm run db:setup` against the live database when this goes to `main`.

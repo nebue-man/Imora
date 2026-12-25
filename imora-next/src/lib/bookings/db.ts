@@ -100,7 +100,7 @@ export async function markBookingDone(id: number, pointsInput: string, senderCon
   const updated = await finishWithPoints(b, decision.points, (now) =>
     db()
       .update(t.bookings)
-      .set({ state: 'done', doneAt: now, updatedAt: now })
+      .set({ state: 'done', doneAt: now, updatedAt: now, jobCounted: b.memberId !== null })
       // Only if nothing changed since the decision above: still Requested, same Member, Reward neither added nor removed.
       // A Member attached meanwhile would otherwise get Job done with 0 Points.
       .where(and(eq(t.bookings.id, id), eq(t.bookings.state, 'requested'), sameMember, sameReward))
@@ -137,8 +137,9 @@ export async function attachMember(bookingId: number, memberId: string): Promise
   if (!m) return { ok: false, error: 'That Member no longer exists.' }
   const [row] = await db()
     .update(t.bookings)
-    // A Reward left by a deleted account was never paid for with this Member's Points.
-    .set({ ...withoutReward(), memberId: m.id, phone: sql`coalesce(${t.bookings.phone}, ${m.phone})`, updatedAt: new Date() })
+    // A Reward left by a deleted account was never paid for with this Member's Points,
+    // and a job already done didn't count for them.
+    .set({ ...withoutReward(), memberId: m.id, jobCounted: false, phone: sql`coalesce(${t.bookings.phone}, ${m.phone})`, updatedAt: new Date() })
     .where(and(eq(t.bookings.id, bookingId), isNull(t.bookings.memberId)))
     .returning({ state: t.bookings.state })
   if (!row) return { ok: false, error: 'This Booking already has a Member, or no longer exists. Reload the page.' }

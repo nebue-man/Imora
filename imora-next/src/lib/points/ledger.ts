@@ -126,11 +126,9 @@ async function bringUpToDate(memberId: string, exceptBooking?: number): Promise<
 }
 
 // Whole milliseconds, so what we read back compares equal to what the database holds.
-// Work attached to a Member after it was finished earns nothing, so it doesn't count here
-// either: attaching is then the later change, and updated_at is past done_at.
 const lastJobDoneMs = (memberId: string) => sql<string | null>`(
   select floor(extract(epoch from max(${t.bookings.doneAt})) * 1000)::bigint from ${t.bookings}
-  where ${t.bookings.memberId} = ${memberId} and ${t.bookings.state} = 'done' and ${t.bookings.updatedAt} <= ${t.bookings.doneAt})`
+  where ${t.bookings.memberId} = ${memberId} and ${t.bookings.jobCounted})`
 const lastAddedMs = (memberId: string) => sql<string | null>`(
   select floor(extract(epoch from max(${t.pointsEntries.createdAt})) * 1000)::bigint from ${t.pointsEntries}
   where ${t.pointsEntries.memberId} = ${memberId} and ${t.pointsEntries.points} > 0)`

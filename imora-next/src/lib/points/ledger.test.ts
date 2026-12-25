@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { eq, sql } from 'drizzle-orm'
 import { attachMember, cancelBookingById, getBooking, markBookingDone } from '../bookings/db.ts'
 import { db } from '../db/client.ts'
-import { members } from '../db/schema.ts'
+import { bookings, members } from '../db/schema.ts'
 import { addMember, book, clearTables, timePasses, useTestDatabase } from '../db/testing.ts'
 import { ensureWelcomeReward } from '../members/db.ts'
 import { rewardLevels } from '../rewards/db.ts'
@@ -142,6 +142,37 @@ test('a Member’s Points still show if closing overdue Bookings fails', async (
   } finally {
     await db().execute(sql`drop function no_closing cascade`)
   }
+})
+
+test('changing a finished Booking later doesn’t move the last day to use Points', async () => {
+  await finishJob('5')
+  await timePasses('2 months')
+  const before = (await pointsOf('amal')).lastDay
+  assert.ok(before)
+  await db().update(bookings).set({ customerName: 'Amal P.', updatedAt: new Date() })
+  assert.equal((await pointsOf('amal')).lastDay, before)
+  await timePasses('11 months')
+  assert.deepEqual(await standing(), { available: 0, held: 0 })
+})
+
+test('a job that gives 0 Points still restarts the 12 months', async () => {
+  await finishJob('5')
+  await timePasses('11 months')
+  await finishJob('0')
+  await timePasses('11 months')
+  assert.deepEqual(await standing(), { available: 5, held: 0 })
+})
+
+test('a job done for a deleted account doesn’t count for the Member it is attached to next', async () => {
+  await addMember('bimal', '94770000002')
+  const id = await book('bimal')
+  await markBookingDone(id, '3', false)
+  await db().delete(members).where(eq(members.id, 'bimal'))
+  await adjustPoints('amal', 2, 'start')
+  await timePasses('14 months')
+  assert.equal((await attachMember(id, 'amal')).ok, true)
+  const { available, lastDay } = await pointsOf('amal')
+  assert.deepEqual([available, lastDay], [2, null])
 })
 
 test('attaching work finished earlier neither starts nor restarts the 12 months', async () => {

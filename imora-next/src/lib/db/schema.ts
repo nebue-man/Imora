@@ -166,10 +166,12 @@ export const bookings = pgTable(
     total: integer('total').notNull(),
     /** The Reward used on it. Its Points are held while the Booking is Requested (src/lib/rewards/rules.ts). */
     reward: jsonb('reward').$type<PickedReward>(),
+    /** Job done with this Member attached, even for 0 Points: it restarts their 12 months. Not so if they were attached afterwards. */
+    jobCounted: boolean('job_counted').notNull().default(false),
     /** Closed by the 60-day rule rather than by the owner. */
     closedAutomatically: boolean('closed_automatically').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    /** Last activity; Requested Bookings quiet for 60 days close themselves. Later than done_at only if a Member was attached afterwards. */
+    /** Last activity; Requested Bookings quiet for 60 days close themselves. */
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
     doneAt: timestamp('done_at', { withTimezone: true }),
     cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
