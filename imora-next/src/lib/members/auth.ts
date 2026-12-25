@@ -11,7 +11,7 @@ import { confirmEmailText, resetPasswordText, sendEmail } from './email'
 import { PASSWORD_MAX, PASSWORD_MIN } from './join'
 import { normalizePhone } from './phone'
 import { releaseRewards } from '@/lib/points/ledger'
-import { ensureWelcomeReward } from './rewards-db'
+import { ensureWelcomeReward } from './db'
 
 // Member sign-in (ADR 0002). Entirely separate from the Admin's own login:
 // different tables, different cookie, so a Member can never reach /admin.

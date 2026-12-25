@@ -6,7 +6,7 @@ import { db } from '../db/client.ts'
 import { members } from '../db/schema.ts'
 import { addMember, book, clearTables, timePasses, useTestDatabase } from '../db/testing.ts'
 import { pointsOf } from '../points/ledger.ts'
-import { ensureWelcomeReward } from './rewards-db.ts'
+import { changeMemberPhone, ensureWelcomeReward, findMembers } from './db.ts'
 
 before(useTestDatabase)
 beforeEach(clearTables)
@@ -37,4 +37,25 @@ test('a Welcome reward that arrives late doesn’t bring back Points that ran ou
   await timePasses('13 months')
   await ensureWelcomeReward(amal)
   assert.equal((await pointsOf('amal')).available, 2)
+})
+
+test('a changed phone number must be free, and never earns a Welcome reward', async () => {
+  await addMember('amal', '94770000001')
+  await addMember('bimal', '94770000002')
+  assert.equal((await changeMemberPhone('amal', '94770000002')).ok, false)
+  assert.equal((await changeMemberPhone('amal', '94770000003')).ok, true)
+  assert.equal((await changeMemberPhone('nobody', '94770000009')).ok, false)
+  await changeMemberPhone('amal', '94770000004')
+  await ensureWelcomeReward(await addMember('chamal', '94770000003'))
+  assert.deepEqual(await history('chamal'), [])
+})
+
+test('Members are found by phone however it is written, by email and by name', async () => {
+  await addMember('amal', '94771234567')
+  await addMember('bimal_p', '94770000002')
+  const find = async (q: string) => (await findMembers(q)).map((m) => m.id)
+  for (const q of ['077 123 4567', '+94771234567', '1234', 'AMAL@example', 'amal']) assert.ok((await find(q)).includes('amal'), q)
+  assert.deepEqual(await find('077 123 4567'), ['amal'])
+  assert.deepEqual(await find('_'), ['bimal_p'], 'a typed _ is only a _')
+  assert.equal((await find('')).length, 2)
 })

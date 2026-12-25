@@ -1,11 +1,11 @@
 import { before, beforeEach, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { attachMember, cancelBookingById, getBooking, markBookingDone } from '../bookings/db.ts'
 import { db } from '../db/client.ts'
 import { members } from '../db/schema.ts'
 import { addMember, book, clearTables, timePasses, useTestDatabase } from '../db/testing.ts'
-import { ensureWelcomeReward } from '../members/rewards-db.ts'
+import { ensureWelcomeReward } from '../members/db.ts'
 import { rewardLevels } from '../rewards/db.ts'
 import { adjustPoints, applyRewardToBooking, pointsOf, releaseRewards, removeReward } from './ledger.ts'
 
@@ -121,6 +121,29 @@ test('a new Job done doesn’t save old Points that an overdue Booking still hel
   assert.deepEqual(await standing(), { available: 1, held: 0 })
 })
 
+test('a Reward can still go on a Booking past its 60 days that nothing has closed yet', async () => {
+  await adjustPoints('amal', 12, 'start')
+  const id = await book('amal')
+  await timePasses('61 days')
+  const [level] = await rewardLevels()
+  assert.equal((await applyRewardToBooking(id, level.id)).ok, true)
+  assert.deepEqual(await standing(), { available: 2, held: 10 })
+})
+
+test('a Member’s Points still show if closing overdue Bookings fails', async (t) => {
+  await adjustPoints('amal', 12, 'start')
+  await bookWithReward()
+  await timePasses('61 days')
+  t.mock.method(console, 'error', () => {})
+  await db().execute(sql`create function no_closing() returns trigger language plpgsql as $$ begin raise exception 'down'; end $$`)
+  await db().execute(sql`create trigger no_closing before update on bookings for each row execute function no_closing()`)
+  try {
+    assert.deepEqual(await standing(), { available: 2, held: 10 })
+  } finally {
+    await db().execute(sql`drop function no_closing cascade`)
+  }
+})
+
 test('attaching work finished earlier neither starts nor restarts the 12 months', async () => {
   await adjustPoints('amal', 2, 'start')
   const old = await book(null)
@@ -149,4 +172,19 @@ test('deleting an account keeps its Bookings, open ones at their price without t
   assert.deepEqual([booking.memberId, booking.reward, booking.total], [null, null, 100000])
   assert.equal((await getBooking(done))!.booking.state, 'done')
   assert.deepEqual((await pointsOf('amal')).history, [])
+})
+
+test('the Shop owner can’t take away Points that are held', async () => {
+  await adjustPoints('amal', 12, 'start')
+  await bookWithReward()
+  assert.equal(await adjustPoints('amal', -3, 'too many'), false)
+  assert.equal(await adjustPoints('amal', -2, 'fine'), true)
+  assert.deepEqual(await standing(), { available: 0, held: 10 })
+})
+
+test('Points added by hand don’t bring back ones that ran out', async () => {
+  await finishJob('5')
+  await timePasses('13 months')
+  assert.equal(await adjustPoints('amal', 3, 'gift'), true)
+  assert.deepEqual(await standing(), { available: 3, held: 0 })
 })

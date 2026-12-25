@@ -2,11 +2,9 @@ import 'server-only'
 // Reading and changing Bookings. The rules themselves are in rules.ts; this file only
 // applies them to the database. Their Points are in points/ledger.ts.
 import { and, desc, eq, ilike, isNotNull, isNull, or, sql } from 'drizzle-orm'
-import { db, isUniqueViolation } from '../db/client.ts'
+import { db, escapeLike } from '../db/client.ts'
 import * as t from '../db/schema.ts'
 import { normalizePhone } from '../members/phone.ts'
-import { fingerprintSecret } from '../members/rewards-db.ts'
-import { welcomeFingerprints } from '../members/welcome.ts'
 import { finishWithPoints, pointsForJob, withoutReward } from '../points/ledger.ts'
 import { pointsText } from '../rewards/rules.ts'
 import { newBookingRef, type BookingItem } from './record.ts'
@@ -171,61 +169,4 @@ export async function detachMember(bookingId: number): Promise<ChangeResult> {
     .where(and(eq(t.bookings.id, bookingId), eq(t.bookings.state, 'requested')))
     .returning({ id: t.bookings.id })
   return row ? { ok: true, message: 'Detached.' } : { ok: false, error: 'Only a Requested Booking can be detached.' }
-}
-
-const escapeLike = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`)
-
-// ── Members, as the Shop owner sees them ──────────────────────────────────
-
-/** Members whose phone, email or name matches. Phone numbers match however they are written. */
-export async function findMembers(q: string, limit = 50) {
-  const query = q.trim()
-  const fields = { id: t.members.id, name: t.members.name, email: t.members.email, phone: t.members.phone, emailVerified: t.members.emailVerified }
-  if (!query) return db().select(fields).from(t.members).orderBy(desc(t.members.createdAt)).limit(limit)
-  const phone = normalizePhone(query)
-  const digits = query.replace(/\D/g, '')
-  return db()
-    .select(fields)
-    .from(t.members)
-    .where(
-      or(
-        phone ? eq(t.members.phone, phone) : undefined,
-        digits.length >= 4 ? ilike(t.members.phone, `%${digits}%`) : undefined,
-        ilike(t.members.email, `%${escapeLike(query)}%`),
-        ilike(t.members.name, `%${escapeLike(query)}%`),
-      ),
-    )
-    .orderBy(desc(t.members.createdAt))
-    .limit(limit)
-}
-
-export async function getMember(id: string) {
-  const [m] = await db()
-    .select({ id: t.members.id, name: t.members.name, email: t.members.email, phone: t.members.phone, emailVerified: t.members.emailVerified, offers: t.members.offers, createdAt: t.members.createdAt })
-    .from(t.members)
-    .where(eq(t.members.id, id))
-  return m ?? null
-}
-
-/**
- * The Shop owner changes a Member's WhatsApp number. One number, one Member.
- * The new number's Welcome fingerprint is stored with it, so it can never earn
- * a Welcome reward later (for example after this Member deletes their account).
- */
-export async function changeMemberPhone(memberId: string, phone: string): Promise<ChangeResult> {
-  const [taken] = await db().select({ id: t.members.id }).from(t.members).where(eq(t.members.phone, phone))
-  if (taken && taken.id !== memberId) return { ok: false, error: 'Another Member already has that number.' }
-  const [, phoneFingerprint] = welcomeFingerprints({ email: '', phone }, fingerprintSecret())
-  try {
-    const d = db()
-    const [rows] = await d.batch([
-      d.update(t.members).set({ phone, updatedAt: new Date() }).where(eq(t.members.id, memberId)).returning({ id: t.members.id }),
-      d.insert(t.welcomeFingerprints).values({ fingerprint: phoneFingerprint }).onConflictDoNothing(),
-    ])
-    return rows.length ? { ok: true, message: 'Phone number changed.' } : { ok: false, error: 'That Member no longer exists.' }
-  } catch (e) {
-    // The unique constraint, if another Member took the number a moment ago.
-    if (isUniqueViolation(e)) return { ok: false, error: 'Another Member already has that number.' }
-    throw e
-  }
 }

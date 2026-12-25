@@ -1,5 +1,5 @@
 // When Points expire (docs/members-points-plan.md, "Points"): 12 months after the
-// Member's last Job done. Points held for a Reward are exempt (db.ts leaves them out).
+// Member's last Job done. Points held for a Reward are exempt (ledger.ts leaves them out).
 // Pure functions, so `npm test` runs them without a database.
 import { todayInColombo } from '../services/day.ts'
 import type { Day } from '../services/types.ts'

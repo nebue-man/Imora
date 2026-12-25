@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { requireAdmin } from '@/lib/admin/session'
 import { addBookingByHand } from '@/lib/bookings/actions'
-import { getMember } from '@/lib/bookings/db'
+import { getMember } from '@/lib/members/db'
 import { displayPhone } from '@/lib/members/phone'
 import { AdminBar } from '@/components/admin/AdminBar'
 import { ActionForm } from '@/components/admin/ActionForm'

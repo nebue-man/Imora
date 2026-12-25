@@ -12,6 +12,9 @@ export function isUniqueViolation(e: unknown): boolean {
   return (err?.code ?? err?.cause?.code) === '23505'
 }
 
+/** For text a person typed that goes into a LIKE pattern. */
+export const escapeLike = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`)
+
 export type Database = ReturnType<typeof drizzle<typeof schema>>
 
 let instance: Database | null = null

@@ -1,17 +1,13 @@
 'use server'
-// The Shop owner's Booking and Member actions in /admin. Server actions are
+// The Shop owner's Booking actions in /admin. Server actions are
 // public endpoints, so each one checks the Admin login itself.
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import type { FormState } from '@/lib/admin/actions'
 import { requireAdmin } from '@/lib/admin/session'
-import { normalizePhone } from '@/lib/members/phone'
-import { parseAdjustment } from '@/lib/points/adjustment'
-import { adjustPoints, applyRewardToBooking, pointsOf, removeReward } from '@/lib/points/ledger'
-import { pointsText } from '@/lib/rewards/rules'
-import {
-  attachMember, cancelBookingById, changeMemberPhone, createBooking, detachMember, getMember, keepOpen, markBookingDone,
-} from './db'
+import { getMember } from '@/lib/members/db'
+import { applyRewardToBooking, removeReward } from '@/lib/points/ledger'
+import { attachMember, cancelBookingById, createBooking, detachMember, keepOpen, markBookingDone } from './db'
 import type { ChangeResult } from './rules'
 import { parseHandBooking } from './validate'
 
@@ -78,25 +74,4 @@ export async function keepOpenAction(id: number, _prev: FormState, _fd: FormData
 export async function detachAction(id: number, _prev: FormState, _fd: FormData): Promise<FormState> {
   await requireAdmin()
   return afterChange(id, await detachMember(id))
-}
-
-export async function adjustPointsAction(memberId: string, _prev: FormState, fd: FormData): Promise<FormState> {
-  await requireAdmin()
-  if (!(await getMember(memberId))) return { error: 'That Member no longer exists.' }
-  const parsed = parseAdjustment(Object.fromEntries(fd), (await pointsOf(memberId)).available)
-  if (!parsed.ok) return { errors: parsed.errors }
-  if (!(await adjustPoints(memberId, parsed.value.points, parsed.value.note))) {
-    return { errors: { points: 'Their balance changed a moment ago. Reload the page and try again.' } }
-  }
-  revalidatePath(`/admin/members/${memberId}`)
-  return { message: `${parsed.value.points > 0 ? 'Added' : 'Removed'} ${pointsText(Math.abs(parsed.value.points))}.` }
-}
-
-export async function changePhoneAction(memberId: string, _prev: FormState, fd: FormData): Promise<FormState> {
-  await requireAdmin()
-  const phone = normalizePhone(field(fd)('phone'))
-  if (!phone) return { errors: { phone: 'Enter a phone number like 077 123 4567.' } }
-  const r = await changeMemberPhone(memberId, phone)
-  revalidatePath(`/admin/members/${memberId}`)
-  return r.ok ? { message: r.message } : { errors: { phone: r.error } }
 }

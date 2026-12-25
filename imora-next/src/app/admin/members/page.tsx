@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { requireAdmin } from '@/lib/admin/session'
-import { findMembers } from '@/lib/bookings/db'
+import { findMembers } from '@/lib/members/db'
 import { displayPhone } from '@/lib/members/phone'
 import { AdminBar } from '@/components/admin/AdminBar'
 

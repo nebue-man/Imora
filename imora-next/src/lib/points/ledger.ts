@@ -1,7 +1,7 @@
 import 'server-only'
 // Every read and change of a Member's Points, so nothing else has to know the order
-// things go in: overdue Bookings close and old Points expire first, and whatever uses
-// up Points locks the Member. The rules themselves are in rewards/rules.ts and expiry.ts.
+// things go in: overdue Bookings close and old Points expire first, and whatever
+// needs enough free Points locks the Member. The rules themselves are in rewards/rules.ts and expiry.ts.
 import { and, desc, eq, isNotNull, isNull, sql, type SQL } from 'drizzle-orm'
 import type { BatchItem } from 'drizzle-orm/batch'
 import { db } from '../db/client.ts'
@@ -34,6 +34,11 @@ const pointsEntry = (e: { memberId: SQL | typeof t.members.id; kind: t.PointsKin
   createdAt: sql<Date>`${e.createdAt instanceof Date ? e.createdAt.toISOString() : e.createdAt}::timestamptz`.as('created_at'),
 })
 
+async function balance(memberId: string) {
+  const [row] = await db().select({ available: availablePoints(memberId), held: heldPoints(memberId) }).from(t.members).where(eq(t.members.id, memberId))
+  return row ?? { available: 0, held: 0 }
+}
+
 export interface PointsSummary {
   available: number
   held: number
@@ -46,15 +51,14 @@ export interface PointsSummary {
 /** A Member's Points as they are today. */
 export async function pointsOf(memberId: string): Promise<PointsSummary> {
   const lastDay = await bringUpToDate(memberId)
-  const [[row], history] = await Promise.all([
-    db().select({ available: availablePoints(memberId), held: heldPoints(memberId) }).from(t.members).where(eq(t.members.id, memberId)),
+  const [{ available, held }, history] = await Promise.all([
+    balance(memberId),
     db()
       .select({ id: t.pointsEntries.id, points: t.pointsEntries.points, note: t.pointsEntries.note, createdAt: t.pointsEntries.createdAt })
       .from(t.pointsEntries)
       .where(eq(t.pointsEntries.memberId, memberId))
       .orderBy(desc(t.pointsEntries.createdAt), desc(t.pointsEntries.id)),
   ])
-  const { available, held } = row ?? { available: 0, held: 0 }
   return { available, held, lastDay: available > 0 ? lastDay : null, history }
 }
 
@@ -112,7 +116,7 @@ export async function finishWithPoints<T extends BatchItem<'pg'>>(b: typeof t.bo
 }
 
 /**
- * Goes before every read, and before anything restarts the 12 months, so Points that
+ * Goes before reading a Member's Points, and before anything restarts the 12 months, so Points that
  * ran out can't come back. In this order: closing overdue Bookings frees their Points,
  * which may then have run out too. Returns the last day for what is left.
  */
@@ -167,7 +171,7 @@ async function expirePoints(memberId: string): Promise<Day | null> {
 }
 
 /**
- * Goes first in a batch that uses up or holds Points. The next statement then
+ * Goes first in a batch that needs enough free Points. The next statement then
  * sees every earlier change, so two at the same moment can't use the same Points.
  */
 const lockMember = (memberId: string) =>
@@ -208,7 +212,6 @@ export async function adjustPoints(memberId: string, points: number, note: strin
 
 /** Puts a Reward on a Requested Booking, for the Basket and for the Shop owner alike. Its Points are held from here on. */
 export async function applyRewardToBooking(bookingId: number, levelId: number): Promise<ChangeResult> {
-  await closeStaleBookings()
   const d = db()
   const [[row], [level]] = await Promise.all([
     d.select({ booking: t.bookings, phone: t.members.phone }).from(t.bookings).leftJoin(t.members, eq(t.bookings.memberId, t.members.id)).where(eq(t.bookings.id, bookingId)),
@@ -217,7 +220,9 @@ export async function applyRewardToBooking(bookingId: number, levelId: number): 
   if (!row) return { ok: false, error: 'This Booking no longer exists.' }
   if (!level) return { ok: false, error: 'That Reward is no longer on offer.' }
   const { booking: b, phone } = row
-  const member = b.memberId && phone ? { id: b.memberId, phone, available: (await pointsOf(b.memberId)).available } : null
+  // Not this Booking: past its 60 days, it can still have a Reward if nothing has closed it yet.
+  if (b.memberId) await bringUpToDate(b.memberId, b.id)
+  const member = b.memberId && phone ? { id: b.memberId, phone, available: (await balance(b.memberId)).available } : null
   const decision = checkReward(b, member, level)
   if (!decision.ok || !member) return decision.ok ? { ok: false, error: 'Attach a Member first.' } : decision
 

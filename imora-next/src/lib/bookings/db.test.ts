@@ -1,10 +1,9 @@
 import { before, beforeEach, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { addMember, book, clearTables, timePasses, useTestDatabase } from '../db/testing.ts'
-import { ensureWelcomeReward } from '../members/rewards-db.ts'
 import { adjustPoints, applyRewardToBooking, pointsOf } from '../points/ledger.ts'
 import {
-  attachMember, cancelBookingById, changeMemberPhone, createBooking, detachMember, getBooking, keepOpen,
+  attachMember, cancelBookingById, createBooking, detachMember, getBooking, keepOpen,
   markBookingDone,
 } from './db.ts'
 
@@ -110,30 +109,4 @@ test('detaching a Member takes the Reward off and frees its Points', async () =>
   const b = await booking(id)
   assert.deepEqual([b.memberId, b.reward, b.total], [null, null, 100000])
   assert.equal(await free('amal'), 12)
-})
-
-test('the Shop owner can’t take away Points that are held', async () => {
-  await withReward()
-  assert.equal(await adjustPoints('amal', -3, 'too many'), false)
-  assert.equal(await adjustPoints('amal', -2, 'fine'), true)
-  assert.equal(await free('amal'), 0)
-})
-
-test('Points added by hand don’t bring back ones that ran out', async () => {
-  await addMember('amal', '94770000001')
-  await markBookingDone(await book('amal'), '5', false)
-  await timePasses('13 months')
-  assert.equal(await adjustPoints('amal', 3, 'gift'), true)
-  assert.equal(await free('amal'), 3)
-})
-
-test('a changed phone number must be free, and never earns a Welcome reward', async () => {
-  await addMember('amal', '94770000001')
-  await addMember('bimal', '94770000002')
-  assert.equal((await changeMemberPhone('amal', '94770000002')).ok, false)
-  assert.equal((await changeMemberPhone('amal', '94770000003')).ok, true)
-  assert.equal((await changeMemberPhone('nobody', '94770000009')).ok, false)
-  await changeMemberPhone('amal', '94770000004')
-  await ensureWelcomeReward(await addMember('chamal', '94770000003'))
-  assert.deepEqual(await history('chamal'), [])
 })
