@@ -2,10 +2,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { markSent, prepareSend, saveBooking, trackSave, unsavedRefs, type BookingSend, type Saves } from '@/lib/bookings/send'
 import { rewardLabel, type MemberPoints } from '@/lib/rewards/rules'
-import { MAX_QUANTITY } from '@/lib/services/basket'
 import { formatLKR } from '@/lib/services/pricing'
 import { WA_NUMBER } from '@/lib/constants'
 import { useBasket } from './BasketProvider'
+import QuantityControl from './QuantityControl'
 import UsePoints from './UsePoints'
 
 /** The basket button (above the WhatsApp button) and the side panel it opens. */
@@ -32,7 +32,11 @@ export default function Basket() {
       const first = focusables[0]
       const last = focusables[focusables.length - 1]
       const active = document.activeElement
-      if (e.shiftKey && (active === first || active === panel)) {
+      if (!panel.contains(active)) {
+        // e.g. after Enter in a quantity box
+        e.preventDefault()
+        first.focus()
+      } else if (e.shiftKey && (active === first || active === panel)) {
         e.preventDefault()
         last.focus()
       } else if (!e.shiftKey && active === last) {
@@ -156,25 +160,11 @@ export default function Basket() {
                   </div>
                   <div className="bk-item-bottom">
                     {i.repeatable ? (
-                      <div className="bk-qty" role="group" aria-label={`${i.name} quantity`}>
-                        <button
-                          type="button"
-                          disabled={i.quantity <= 1}
-                          onClick={() => dispatch({ type: 'setQuantity', kind: i.kind, id: i.id, quantity: i.quantity - 1 })}
-                          aria-label="One fewer"
-                        >
-                          −
-                        </button>
-                        <span>{i.quantity}</span>
-                        <button
-                          type="button"
-                          disabled={i.quantity >= MAX_QUANTITY}
-                          onClick={() => dispatch({ type: 'setQuantity', kind: i.kind, id: i.id, quantity: i.quantity + 1 })}
-                          aria-label="One more"
-                        >
-                          +
-                        </button>
-                      </div>
+                      <QuantityControl
+                        name={i.name}
+                        quantity={i.quantity}
+                        onChange={(quantity) => dispatch({ type: 'setQuantity', kind: i.kind, id: i.id, quantity })}
+                      />
                     ) : (
                       <span />
                     )}

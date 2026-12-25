@@ -18,6 +18,18 @@ export const MAX_QUANTITY = 999
 
 const clampQuantity = (n: number) => Math.min(MAX_QUANTITY, Math.max(1, Math.floor(n)))
 
+/**
+ * What a typed or pasted quantity means, and the text the box should then show. An empty
+ * box or 0 is no quantity yet; `capped` says it was over the limit. "1.5" is 1, not 15.
+ */
+export function typedQuantity(input: string): { text: string; quantity: number | null; capped: boolean } {
+  const digits = input.replace(/[,\s]/g, '').match(/\d+/)?.[0] ?? ''
+  const n = Number(digits)
+  if (n === 0) return { text: digits && '0', quantity: null, capped: false }
+  const quantity = clampQuantity(n)
+  return { text: String(quantity), quantity, capped: n > MAX_QUANTITY }
+}
+
 export interface BasketState {
   lines: BasketLine[]
 }

@@ -1,6 +1,7 @@
 'use client'
-import { MAX_QUANTITY, type LineKind } from '@/lib/services/basket'
+import type { LineKind } from '@/lib/services/basket'
 import { useBasket } from './BasketProvider'
+import QuantityControl from './QuantityControl'
 
 interface Props {
   kind: LineKind
@@ -29,28 +30,12 @@ export default function AddToBasket({ kind, id, name, repeatable }: Props) {
 
   if (repeatable && kind === 'subService') {
     return (
-      <div className="bk-qty" role="group" aria-label={`${name} quantity`}>
-        <button
-          type="button"
-          onClick={() =>
-            line.quantity > 1
-              ? dispatch({ type: 'setQuantity', kind, id, quantity: line.quantity - 1 })
-              : dispatch({ type: 'remove', kind, id })
-          }
-          aria-label={line.quantity > 1 ? 'One fewer' : `Remove ${name}`}
-        >
-          −
-        </button>
-        <span aria-live="polite">{line.quantity}</span>
-        <button
-          type="button"
-          disabled={line.quantity >= MAX_QUANTITY}
-          onClick={() => dispatch({ type: 'setQuantity', kind, id, quantity: line.quantity + 1 })}
-          aria-label="One more"
-        >
-          +
-        </button>
-      </div>
+      <QuantityControl
+        name={name}
+        quantity={line.quantity}
+        onChange={(quantity) => dispatch({ type: 'setQuantity', kind, id, quantity })}
+        onRemove={() => dispatch({ type: 'remove', kind, id })}
+      />
     )
   }
 

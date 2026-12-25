@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { basketReducer, bookingMessage, resolveBasket, type BasketState } from './basket.ts'
+import { basketReducer, bookingMessage, resolveBasket, typedQuantity, type BasketState } from './basket.ts'
 import type { Catalog, SubService } from './types.ts'
 
 const empty: BasketState = { lines: [] }
@@ -142,4 +142,21 @@ test('bookingMessage shows a picked Reward and the total after it', () => {
     'Preferred date: ___',
     'Booking ref: IM-7K3Q9P',
   ])
+})
+
+test('a typed quantity takes whole numbers up to 999; an empty box or 0 is no quantity', () => {
+  const read = (text: string) => typedQuantity(text)
+  assert.deepEqual(read('100'), { text: '100', quantity: 100, capped: false })
+  assert.deepEqual(read('007'), { text: '7', quantity: 7, capped: false })
+  assert.deepEqual(read('999'), { text: '999', quantity: 999, capped: false })
+  assert.deepEqual(read('1500'), { text: '999', quantity: 999, capped: true })
+  assert.deepEqual(read('9'.repeat(400)), { text: '999', quantity: 999, capped: true })
+  assert.deepEqual(read('0'), { text: '0', quantity: null, capped: false })
+  for (const none of ['', 'abc']) assert.deepEqual(read(none), { text: '', quantity: null, capped: false }, none)
+})
+
+test('a pasted decimal isn’t read as ten times more; thousands separators are fine', () => {
+  assert.equal(typedQuantity('1.5').quantity, 1)
+  assert.equal(typedQuantity('-20.0').quantity, 20)
+  assert.deepEqual(typedQuantity('1,500'), { text: '999', quantity: 999, capped: true })
 })
