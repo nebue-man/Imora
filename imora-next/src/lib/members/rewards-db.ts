@@ -1,9 +1,9 @@
 import 'server-only'
 import { desc, eq, inArray } from 'drizzle-orm'
-import { db } from '@/lib/db/client'
-import { pointsEntries, welcomeFingerprints } from '@/lib/db/schema'
-import { expirePoints } from '@/lib/rewards/db'
-import { welcomeFingerprints as fingerprintsOf, welcomeReward } from './welcome'
+import { db } from '../db/client.ts'
+import { pointsEntries, welcomeFingerprints } from '../db/schema.ts'
+import { expirePoints } from '../rewards/db.ts'
+import { welcomeFingerprints as fingerprintsOf, welcomeReward } from './welcome.ts'
 
 export function fingerprintSecret(): string {
   const secret = process.env.MEMBER_FINGERPRINT_SECRET

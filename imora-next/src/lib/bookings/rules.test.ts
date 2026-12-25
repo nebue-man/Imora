@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { cancelBooking, closesOn, isStale, markJobDone } from './rules.ts'
+import { cancelBooking, closesOn, markJobDone } from './rules.ts'
 
-const requested = { state: 'requested' as const, memberId: 'm1', reward: null, updatedAt: new Date('2026-12-01T10:00:00Z') }
+const requested = { state: 'requested' as const, memberId: 'm1', reward: null }
 
 test('Job done on a Member’s Requested Booking earns 1 Point by default', () => {
   assert.deepEqual(markJobDone(requested, ''), { ok: true, points: 1 })
@@ -32,20 +32,6 @@ test('only a Requested Booking can be Cancelled', () => {
   assert.deepEqual(cancelBooking(requested), { ok: true })
   assert.equal(cancelBooking({ ...requested, state: 'done' }).ok, false)
   assert.equal(cancelBooking({ ...requested, state: 'cancelled' }).ok, false)
-})
-
-test('a Requested Booking closes itself after 60 days with no activity, not before', () => {
-  const quietSince = new Date('2026-10-01T10:00:00Z')
-  const b = { ...requested, updatedAt: quietSince }
-  assert.equal(isStale(b, new Date('2026-11-30T09:59:00Z')), false, '59 days and 23 hours')
-  assert.equal(isStale(b, new Date('2026-11-30T10:00:00Z')), true, 'exactly 60 days')
-})
-
-test('Job done and Cancelled Bookings never close themselves', () => {
-  const longAgo = new Date('2025-01-01T00:00:00Z')
-  const now = new Date('2026-12-20T00:00:00Z')
-  assert.equal(isStale({ ...requested, state: 'done', updatedAt: longAgo }, now), false)
-  assert.equal(isStale({ ...requested, state: 'cancelled', updatedAt: longAgo }, now), false)
 })
 
 test('the owner is told the day a quiet Requested Booking will close itself', () => {

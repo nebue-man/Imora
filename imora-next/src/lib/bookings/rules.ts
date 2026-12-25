@@ -11,8 +11,6 @@ export interface BookingFacts {
   memberId: string | null
   /** The Reward used on it, if any. */
   reward: PickedReward | null
-  /** Last time anything happened to it (created, edited, attached). */
-  updatedAt: Date
 }
 
 /** Where a Booking came from: the Basket, or added by hand by the Shop owner. */
@@ -64,11 +62,6 @@ const DAY_MS = 24 * 60 * 60 * 1000
 /** Requested Bookings last touched before this moment are due to close. */
 export function autoCloseCutoff(now: Date): Date {
   return new Date(now.getTime() - AUTO_CLOSE_DAYS * DAY_MS)
-}
-
-/** Whether a Booking is due to close itself (same rule as the database clean-up). */
-export function isStale(booking: BookingFacts, now: Date): boolean {
-  return booking.state === 'requested' && booking.updatedAt <= autoCloseCutoff(now)
 }
 
 /** When a Requested Booking last active at `updatedAt` closes itself, unless something happens first. */

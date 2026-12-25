@@ -2,15 +2,15 @@ import 'server-only'
 // Reading and changing Bookings, and the Points they earn. The rules themselves
 // are in rules.ts; this file only applies them to the database.
 import { and, desc, eq, ilike, isNotNull, isNull, lte, or, sql } from 'drizzle-orm'
-import { db, isUniqueViolation } from '@/lib/db/client'
-import * as t from '@/lib/db/schema'
-import { normalizePhone } from '@/lib/members/phone'
-import { fingerprintSecret } from '@/lib/members/rewards-db'
-import { welcomeFingerprints } from '@/lib/members/welcome'
-import { availablePoints, expirePoints, lockMember, pointsEntry, withoutReward } from '@/lib/rewards/db'
-import { pointsText } from '@/lib/rewards/rules'
-import { newBookingRef, type BookingItem } from './record'
-import { AUTO_CLOSE_DAYS, autoCloseCutoff, cancelBooking, markJobDone, type BookingSource, type BookingState, type ChangeResult } from './rules'
+import { db, isUniqueViolation } from '../db/client.ts'
+import * as t from '../db/schema.ts'
+import { normalizePhone } from '../members/phone.ts'
+import { fingerprintSecret } from '../members/rewards-db.ts'
+import { welcomeFingerprints } from '../members/welcome.ts'
+import { availablePoints, expirePoints, lockMember, pointsEntry, withoutReward } from '../rewards/db.ts'
+import { pointsText } from '../rewards/rules.ts'
+import { newBookingRef, type BookingItem } from './record.ts'
+import { AUTO_CLOSE_DAYS, autoCloseCutoff, cancelBooking, markJobDone, type BookingSource, type BookingState, type ChangeResult } from './rules.ts'
 
 export type Booking = typeof t.bookings.$inferSelect
 
@@ -248,6 +248,8 @@ export async function getMember(id: string) {
  * False if it would have.
  */
 export async function adjustPoints(memberId: string, points: number, note: string): Promise<boolean> {
+  // Before these Points restart the 12 months, or ones that already ran out would come back.
+  await expirePoints(memberId)
   const d = db()
   const insert = d
     .insert(t.pointsEntries)

@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "tsc --noEmit",
-    "test": "node --test \"src/**/*.test.ts\"",
+    "test": "node --conditions=react-server --test \"src/**/*.test.ts\"",
+    "test:live": "node --env-file=.env.development.local --conditions=react-server --test \"src/**/*.live.ts\"",
     "db:generate": "drizzle-kit generate",
     "db:setup": "node --env-file-if-exists=.env.local scripts/db.ts setup",
     "db:password": "node --env-file-if-exists=.env.local scripts/db.ts password",
@@ -28,6 +29,7 @@
     "three": "^0.186.1"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@tailwindcss/turbopack": "^4",
     "@types/node": "^20",
     "@types/react": "^19",

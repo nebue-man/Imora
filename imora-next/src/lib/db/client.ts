@@ -12,7 +12,14 @@ export function isUniqueViolation(e: unknown): boolean {
   return (err?.code ?? err?.cause?.code) === '23505'
 }
 
-let instance: ReturnType<typeof drizzle<typeof schema>> | null = null
+export type Database = ReturnType<typeof drizzle<typeof schema>>
+
+let instance: Database | null = null
+
+/** Only for tests, which bring their own throwaway database (testing.ts). */
+export function setDatabase(database: Database): void {
+  instance = database
+}
 
 /** The shared database connection. Throws a clear error if DATABASE_URL isn't set. */
 export function db() {

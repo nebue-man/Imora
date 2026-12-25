@@ -1,0 +1,22 @@
+# Type check and tests on every push. No secrets: the tests bring their own database.
+name: Test
+on: push
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: imora-next
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: imora-next/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test

@@ -1,0 +1,126 @@
+import { before, beforeEach, test } from 'node:test'
+import assert from 'node:assert/strict'
+import { eq } from 'drizzle-orm'
+import { adjustPoints, attachMember, cancelBookingById, getBooking, markBookingDone } from '../bookings/db.ts'
+import { db } from '../db/client.ts'
+import { members } from '../db/schema.ts'
+import { addMember, book, clearTables, timePasses, useTestDatabase } from '../db/testing.ts'
+import { ensureWelcomeReward, pointsHistory } from '../members/rewards-db.ts'
+import { applyRewardToBooking, pointsStanding, releaseRewards, removeReward, rewardLevels } from './db.ts'
+
+before(useTestDatabase)
+beforeEach(async () => {
+  await clearTables()
+  await addMember('amal', '94770000001')
+})
+
+const standing = async () => {
+  const { available, held } = await pointsStanding('amal')
+  return { available, held }
+}
+const expiredEntries = async () => (await pointsHistory('amal')).filter((e) => e.note === 'Points expired')
+const finishJob = async (points: string) => markBookingDone(await book('amal'), points, false)
+const bookWithReward = async () => {
+  const id = await book('amal')
+  assert.equal((await applyRewardToBooking(id, 1)).ok, true)
+  return id
+}
+
+test('the starting Reward levels are 10 Points for 15% and 20 Points for 25%', async () => {
+  assert.deepEqual((await rewardLevels()).map((l) => [l.id, l.points, l.percent, l.maxOff]), [[1, 10, 15, 25000], [2, 20, 25, 25000]])
+})
+
+test('a Reward holds its Points, so they can’t be used on a second Booking', async () => {
+  await adjustPoints('amal', 12, 'start')
+  const id = await bookWithReward()
+  assert.deepEqual(await standing(), { available: 2, held: 10 })
+  assert.equal((await getBooking(id))!.booking.total, 85000)
+  assert.equal((await applyRewardToBooking(await book('amal'), 1)).ok, false)
+  assert.equal((await applyRewardToBooking(id, 1)).ok, false)
+})
+
+test('taking the Reward off puts the price back and frees the Points', async () => {
+  await adjustPoints('amal', 12, 'start')
+  const id = await bookWithReward()
+  assert.equal((await removeReward(id)).ok, true)
+  assert.equal((await removeReward(id)).ok, false)
+  const { booking } = (await getBooking(id))!
+  assert.deepEqual([booking.reward, booking.total], [null, 100000])
+  assert.deepEqual(await standing(), { available: 12, held: 0 })
+})
+
+test('Points expire once, 12 months after the last Job done', async () => {
+  await finishJob('5')
+  assert.ok((await pointsStanding('amal')).lastDay)
+  await timePasses('11 months')
+  assert.deepEqual(await standing(), { available: 5, held: 0 })
+  await timePasses('2 months')
+  await Promise.all([standing(), standing(), standing()])
+  assert.deepEqual(await standing(), { available: 0, held: 0 })
+  assert.deepEqual((await expiredEntries()).map((e) => e.points), [-5])
+})
+
+test('with no Job done yet, Welcome Points don’t expire', async () => {
+  await ensureWelcomeReward({ id: 'amal', email: 'amal@example.com', phone: '94770000001' })
+  await timePasses('3 years')
+  assert.equal((await pointsStanding('amal')).available, 2)
+  assert.equal((await pointsStanding('amal')).lastDay, null)
+})
+
+test('Points added later restart the 12 months for the whole balance', async () => {
+  await finishJob('5')
+  await timePasses('11 months')
+  await adjustPoints('amal', 3, 'gift')
+  await timePasses('11 months')
+  assert.deepEqual(await standing(), { available: 8, held: 0 })
+})
+
+test('held Points don’t expire; once freed, they expire that day', async () => {
+  await finishJob('16')
+  const id = await bookWithReward()
+  await timePasses('13 months')
+  assert.deepEqual(await standing(), { available: 0, held: 10 })
+  await cancelBookingById(id)
+  assert.deepEqual(await standing(), { available: 0, held: 0 })
+  const [latest] = await expiredEntries()
+  assert.equal(latest.points, -10)
+  assert.ok(Date.now() - latest.createdAt.getTime() < 60_000, 'dated when they were freed')
+})
+
+test('a late Job done spends its held Points but doesn’t bring back expired ones', async () => {
+  await finishJob('16')
+  const id = await bookWithReward()
+  await timePasses('13 months')
+  assert.equal((await markBookingDone(id, '', true)).ok, true)
+  assert.deepEqual(await standing(), { available: 1, held: 0 })
+})
+
+test('attaching work finished earlier neither starts nor restarts the 12 months', async () => {
+  await adjustPoints('amal', 2, 'start')
+  const old = await book(null)
+  await markBookingDone(old, '', false)
+  await timePasses('14 months')
+  await attachMember(old, 'amal')
+  assert.deepEqual(await standing(), { available: 2, held: 0 })
+
+  await finishJob('5')
+  await timePasses('7 months')
+  const later = await book(null)
+  await markBookingDone(later, '', false)
+  await timePasses('6 months')
+  await attachMember(later, 'amal')
+  assert.deepEqual(await standing(), { available: 0, held: 0 })
+})
+
+test('deleting an account keeps its Bookings, open ones at their price without the Reward', async () => {
+  await adjustPoints('amal', 12, 'start')
+  const open = await bookWithReward()
+  const done = await book('amal')
+  await markBookingDone(done, '', false)
+  await releaseRewards('amal')
+  await db().delete(members).where(eq(members.id, 'amal'))
+  const { booking } = (await getBooking(open))!
+  assert.deepEqual([booking.memberId, booking.reward, booking.total], [null, null, 100000])
+  assert.equal((await getBooking(done))!.booking.state, 'done')
+  assert.deepEqual(await pointsHistory('amal'), [])
+})

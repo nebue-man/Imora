@@ -1,12 +1,12 @@
 import 'server-only'
 // Rewards and held Points in the database. The rules are in rules.ts and expiry.ts.
 import { and, asc, eq, isNotNull, isNull, sql, type SQL } from 'drizzle-orm'
-import { db } from '@/lib/db/client'
-import * as t from '@/lib/db/schema'
-import type { ChangeResult } from '@/lib/bookings/rules'
-import type { Day } from '@/lib/services/types'
-import { expiredAt, lastDayToUse } from './expiry'
-import { checkReward, pointsText, rewardLabel, totalAfter, type RewardLevel } from './rules'
+import { db } from '../db/client.ts'
+import * as t from '../db/schema.ts'
+import type { ChangeResult } from '../bookings/rules.ts'
+import type { Day } from '../services/types.ts'
+import { expiredAt, lastDayToUse } from './expiry.ts'
+import { checkReward, pointsText, rewardLabel, totalAfter, type RewardLevel } from './rules.ts'
 
 export async function rewardLevels(): Promise<RewardLevel[]> {
   return db().select().from(t.rewardLevels).orderBy(asc(t.rewardLevels.points))
@@ -62,7 +62,7 @@ const lastAddedMs = (memberId: string) => sql<string | null>`(
 /**
  * Writes off Points whose 12 months are over, leaving held ones alone, and returns
  * the last day for the rest (null if there is none). There is no scheduled job: this runs whenever a
- * Member's Points are read, and before Job done restarts the 12 months, so Points
+ * Member's Points are read, and before a Job done or added Points restart the 12 months, so Points
  * that ran out can't come back. The history entry is dated the day they ran out, or
  * the day a Cancelled Booking stopped holding them if that was later.
  */
