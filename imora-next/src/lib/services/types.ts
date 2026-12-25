@@ -61,6 +61,7 @@ export interface Package {
 }
 
 export type DiscountTarget =
+  | { type: 'everything' }
   | { type: 'service'; service: ServiceSlug }
   | { type: 'subServices'; ids: string[] }
   | { type: 'packages'; ids: string[] }

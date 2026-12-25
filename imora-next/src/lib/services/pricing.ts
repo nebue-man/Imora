@@ -47,6 +47,8 @@ export function isActive(d: Discount, today: Day): boolean {
 
 function applies(d: Discount, item: Priceable): boolean {
   switch (d.target.type) {
+    case 'everything':
+      return true
     case 'service':
       // A Package follows the Service page it is on (item.service).
       return d.target.service === item.service

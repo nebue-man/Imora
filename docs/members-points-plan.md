@@ -78,3 +78,14 @@ Database: the new tables are in `drizzle/0001_members.sql`. `npm run db:setup` a
 - **Phone changes** by the owner also store the new number's Welcome fingerprint, so it can't earn a second Welcome reward.
 - **Not yet:** reopening a Cancelled Booking. The privacy page doesn't yet say that Booking records (with name and phone) are kept after a Member deletes their account.
 - Database: `drizzle/0002_bookings.sql`, applied to the **preview** database on 2026-12-20. Live gets it from `npm run db:setup` against the live database when this goes to `main`.
+
+## Stage 3 notes (done in code on 2026-12-25)
+
+- **Holding Points.** The picked Reward is saved on the Booking with its terms at that moment. Points are "held" simply because they are on a Requested Booking, so cancelling, the 60-day rule, detaching and removing the Reward all free them with no further step. Job done spends them in the same transaction. The Member is locked while Points are held or removed, so two Bookings sent at once can't use the same Points.
+- **Basket.** "Use your Points" is closed until clicked. Guests see a sign-in link there. The Reward and the total after it are in the WhatsApp message. If the Points turn out to be in use when the Booking is saved, it is saved without the Reward; the message still shows one, and /admin tells the owner to settle the price.
+- **Changing a sent Basket** makes a new Booking, and the first one keeps its Points held until the owner cancels it (or 60 days pass). The Basket tells the Member to ask on WhatsApp.
+- **Admin.** /admin/rewards sets the levels and their caps. On a Requested Booking the owner can add or remove a Reward (this is how Studio Hire uses them). Job done with a Reward needs a tick that the message came from the Member's number.
+- **Deleting an account** takes the Reward off that Member's Requested Bookings. Finished Bookings keep the total that was agreed.
+- **Discounts** can apply to Everything. A fixed amount comes off each item, not off the whole Basket.
+- **Not in /admin yet:** the Welcome reward and Points per job are still set in code.
+- Database: `drizzle/0003_rewards.sql`, which also adds the two placeholder levels. Applied to the **preview** database on 2026-12-25. Live gets it from `npm run db:setup` against the live database when this goes to `main`.

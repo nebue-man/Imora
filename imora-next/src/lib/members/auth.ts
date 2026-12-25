@@ -10,6 +10,7 @@ import * as t from '@/lib/db/schema'
 import { confirmEmailText, resetPasswordText, sendEmail } from './email'
 import { PASSWORD_MAX, PASSWORD_MIN } from './join'
 import { normalizePhone } from './phone'
+import { releaseRewards } from '@/lib/rewards/db'
 import { ensureWelcomeReward } from './rewards-db'
 
 // Member sign-in (ADR 0002). Entirely separate from the Admin's own login:
@@ -62,6 +63,8 @@ function createAuth() {
       deleteUser: {
         enabled: true,
         // Points history goes with the account (cascade); the Welcome fingerprints stay, by design.
+        // Points held for a Reward go too, so open Bookings return to their price without it.
+        beforeDelete: async (user) => releaseRewards(user.id),
       },
     },
     session: { modelName: 'memberSessions' },

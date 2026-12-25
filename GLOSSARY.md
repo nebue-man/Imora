@@ -48,4 +48,4 @@ _Avoid_: royalty points, credits
 
 **Welcome reward** — **Points** a **Member** receives for joining. An email address or phone number earns it only once, ever, even after the account is deleted.
 
-**Reward** — A percentage off a future Booking that a **Member** gets for reaching a number of **Points**, for example 15% off at 10 Points. The **Shop owner** sets the numbers. Using one is the Member's choice: they can keep saving instead. Not the same as a **Discount**, which anyone can get.
+**Reward** — A percentage off a future Booking that a **Member** gets for reaching a number of **Points**, for example 15% off at 10 Points, up to a maximum number of rupees. The **Shop owner** sets these levels in the Admin. It comes off the total after any **Discount**. Using one is the Member's choice: they can keep saving instead. Not the same as a **Discount**, which anyone can get.

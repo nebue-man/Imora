@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { cancelBooking, closesOn, isStale, markJobDone } from './rules.ts'
 
-const requested = { state: 'requested' as const, memberId: 'm1', updatedAt: new Date('2026-12-01T10:00:00Z') }
+const requested = { state: 'requested' as const, memberId: 'm1', reward: null, updatedAt: new Date('2026-12-01T10:00:00Z') }
 
 test('Job done on a Member’s Requested Booking earns 1 Point by default', () => {
   assert.deepEqual(markJobDone(requested, ''), { ok: true, points: 1 })
@@ -50,4 +50,10 @@ test('Job done and Cancelled Bookings never close themselves', () => {
 
 test('the owner is told the day a quiet Requested Booking will close itself', () => {
   assert.equal(closesOn(new Date('2026-10-01T10:00:00Z')).toISOString(), '2026-11-30T10:00:00.000Z')
+})
+
+test('a Booking with a Reward needs the owner to confirm who sent the WhatsApp message before Job done', () => {
+  const withReward = { ...requested, reward: { points: 10, percent: 15, maxOff: 25000, off: 15000 } }
+  assert.equal(markJobDone(withReward, '').ok, false)
+  assert.deepEqual(markJobDone(withReward, '', true), { ok: true, points: 1 })
 })

@@ -1,5 +1,6 @@
 // Checks what the shop owner types into Admin forms and turns it into clean
 // catalog values, with a plain-English message per bad field.
+import type { RewardLevel } from '../rewards/rules.ts'
 import { isServiceSlug as isSlug, type Discount, type Package, type ServiceSlug, type SubService } from '../services/types.ts'
 
 export type Parsed<T> = { ok: true; value: T } | { ok: false; errors: Record<string, string> }
@@ -19,6 +20,13 @@ export function parsePrice(raw: unknown): Parsed<number> {
   if (n <= 0) return { ok: false, errors: { price: 'The price must be more than 0.' } }
   return { ok: true, value: n }
 }
+
+/** A whole percentage from 1 to 100, or null. */
+function parsePercent(raw: unknown): number | null {
+  const n = /^\d+$/.test(str(raw)) ? Number(str(raw)) : 0
+  return n >= 1 && n <= 100 ? n : null
+}
+const BAD_PERCENT = 'A percentage must be a whole number from 1 to 100.'
 
 function requireName(input: Input, errors: Record<string, string>): string {
   const name = str(input.name)
@@ -83,8 +91,9 @@ export function parseDiscount(input: Input & { targetIds?: unknown[] }): Parsed<
   if (kind !== 'percent' && kind !== 'amount') {
     errors.kind = 'Choose percentage or fixed amount.'
   } else if (kind === 'percent') {
-    value = Number(str(input.value))
-    if (!Number.isInteger(value) || value < 1 || value > 100) errors.value = 'A percentage must be a whole number from 1 to 100.'
+    const percent = parsePercent(input.value)
+    if (percent) value = percent
+    else errors.value = BAD_PERCENT
   } else {
     const amount = parsePrice(input.value)
     if (amount.ok) value = amount.value
@@ -93,7 +102,9 @@ export function parseDiscount(input: Input & { targetIds?: unknown[] }): Parsed<
 
   let target: Discount['target'] | null = null
   const targetType = str(input.targetType)
-  if (targetType === 'service') {
+  if (targetType === 'everything') {
+    target = { type: 'everything' }
+  } else if (targetType === 'service') {
     const service = str(input.targetService)
     if (isSlug(service)) target = { type: 'service', service }
     else errors.target = 'Choose which service this applies to.'
@@ -122,6 +133,19 @@ export function parseDiscount(input: Input & { targetIds?: unknown[] }): Parsed<
       visible: checked(input.visible),
     },
   }
+}
+
+/** A Reward level: this many Points give this percentage off, up to a maximum in LKR. */
+export function parseRewardLevel(input: Input): Parsed<Omit<RewardLevel, 'id'>> {
+  const errors: Record<string, string> = {}
+  const points = Number(str(input.points))
+  if (!Number.isInteger(points) || points < 1 || points > 1000) errors.points = 'Enter a whole number of Points from 1 to 1,000.'
+  const percent = parsePercent(input.percent)
+  if (!percent) errors.percent = BAD_PERCENT
+  const maxOff = parsePrice(input.maxOff)
+  if (!maxOff.ok) errors.maxOff = 'Enter a whole LKR amount above 0.'
+  if (Object.keys(errors).length || !maxOff.ok || !percent) return { ok: false, errors }
+  return { ok: true, value: { points, percent, maxOff: maxOff.value } }
 }
 
 /** Photos must be https links on a host next.config.ts lets the site display:

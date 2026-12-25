@@ -1,6 +1,7 @@
 // Booking rules (docs/members-points-plan.md, "Bookings" and "Points").
 // A Booking is Requested until the Shop owner marks it Job done or Cancelled.
 // Pure functions, so `npm test` runs them without a database.
+import type { PickedReward } from '../rewards/rules.ts'
 
 export type BookingState = 'requested' | 'done' | 'cancelled'
 
@@ -8,6 +9,8 @@ export interface BookingFacts {
   state: BookingState
   /** The Member it is attached to, if any. */
   memberId: string | null
+  /** The Reward used on it, if any. */
+  reward: PickedReward | null
   /** Last time anything happened to it (created, edited, attached). */
   updatedAt: Date
 }
@@ -24,14 +27,21 @@ export const POINTS_PER_JOB = 1
 /** A guard against typos such as 1000 for 10. */
 export const MAX_POINTS_PER_JOB = 100
 
+/** What an /admin change came to, in words for the Shop owner. */
+export type ChangeResult = { ok: true; message: string } | { ok: false; error: string }
+
 export type JobDoneResult = { ok: true; points: number } | { ok: false; error: string }
 
 /**
  * Ticking Job done. `pointsInput` is what the owner typed for this one Booking;
- * empty means the usual POINTS_PER_JOB.
+ * empty means the usual POINTS_PER_JOB. A Reward only counts when the WhatsApp
+ * message came from the Member's own number, which the owner confirms here.
  */
-export function markJobDone(booking: BookingFacts, pointsInput: string): JobDoneResult {
+export function markJobDone(booking: BookingFacts, pointsInput: string, senderConfirmed = false): JobDoneResult {
   if (booking.state !== 'requested') return { ok: false, error: `This Booking is already ${STATE_LABEL[booking.state]}.` }
+  if (booking.reward && !senderConfirmed) {
+    return { ok: false, error: 'Tick that the WhatsApp message came from the Member’s number, or remove the Reward first.' }
+  }
   const typed = pointsInput.trim()
   if (typed && (!/^\d+$/.test(typed) || Number(typed) > MAX_POINTS_PER_JOB)) {
     return { ok: false, error: `Points must be a whole number from 0 to ${MAX_POINTS_PER_JOB}.` }
@@ -41,7 +51,7 @@ export function markJobDone(booking: BookingFacts, pointsInput: string): JobDone
   return { ok: true, points: typed ? Number(typed) : POINTS_PER_JOB }
 }
 
-/** Cancelling. Only a Requested Booking can be Cancelled (stage 3 releases its held Points). */
+/** Cancelling. Only a Requested Booking can be Cancelled (which frees any Points held for its Reward). */
 export function cancelBooking(booking: BookingFacts): { ok: true } | { ok: false; error: string } {
   if (booking.state !== 'requested') return { ok: false, error: `This Booking is already ${STATE_LABEL[booking.state]}.` }
   return { ok: true }

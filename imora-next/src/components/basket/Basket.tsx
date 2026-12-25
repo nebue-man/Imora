@@ -1,10 +1,12 @@
 'use client'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { newBookingRef } from '@/lib/bookings/record'
+import { rewardFor, rewardLabel, totalAfter, type MemberPoints } from '@/lib/rewards/rules'
 import { bookingMessage } from '@/lib/services/basket'
 import { formatLKR } from '@/lib/services/pricing'
 import { WA_NUMBER } from '@/lib/constants'
 import { useBasket } from './BasketProvider'
+import UsePoints from './UsePoints'
 
 /** The basket button (above the WhatsApp button) and the side panel it opens. */
 export default function Basket() {
@@ -24,7 +26,7 @@ export default function Basket() {
       if (e.key === 'Escape') return close()
       if (e.key !== 'Tab' || !panel) return
       const focusables = Array.from(
-        panel.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'),
+        panel.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), summary, input:not([disabled]), [tabindex]:not([tabindex="-1"])'),
       )
       if (focusables.length === 0) return
       const first = focusables[0]
@@ -46,26 +48,50 @@ export default function Basket() {
     }
   }, [isOpen, close])
 
-  // One reference per Basket: a new one whenever its contents change, so sending
+  // The Member's Points, fetched whenever the panel opens and again after sending.
+  const [points, setPoints] = useState<MemberPoints | null>(null)
+  const refreshPoints = useCallback(async () => {
+    try {
+      const res = await fetch('/api/rewards', { cache: 'no-store' })
+      if (res.ok) setPoints(await res.json())
+    } catch {
+      /* offline: keep what we last knew; the server checks the Points anyway */
+    }
+  }, [])
+  useEffect(() => {
+    if (isOpen) refreshPoints()
+  }, [isOpen, refreshPoints])
+  const [pickedId, setPickedId] = useState<number | null>(null)
+
+  // One reference per Basket: a new one whenever its contents or Reward change, so sending
   // the same Basket twice saves one Booking, and a changed Basket saves a new one.
   const [ref, setRef] = useState<string | null>(null)
-  const linesKey = JSON.stringify(basket.lines)
+  const linesKey = JSON.stringify([basket.lines, pickedId])
   useEffect(() => {
     setRef(newBookingRef())
   }, [linesKey])
 
-  const href = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(bookingMessage(basket, ref ?? undefined))}`
+  // What was last sent. Its Points are held, so that Booking keeps its Reward even though
+  // they no longer count as free. Any change makes a new Booking, which needs free Points.
+  const [sent, setSent] = useState<{ ref: string; levelId: number | null } | null>(null)
+  const sentWithReward = sent !== null && sent.ref === ref && sent.levelId === pickedId
+  const level = (points?.signedIn && points.levels.find((l) => l.id === pickedId && (l.points <= points.available || sentWithReward))) || null
+  const picked = level && rewardFor(level, basket.total)
+  const reward = picked && picked.off > 0 ? picked : null
+
+  const href = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(bookingMessage(basket, ref ?? undefined, reward))}`
 
   // Saves the Booking while WhatsApp opens. keepalive lets it finish even if this
   // tab is left. A failed save never blocks the WhatsApp message.
   const saveBooking = () => {
     if (!ref) return
+    setSent({ ref, levelId: reward && level ? level.id : null })
     fetch('/api/bookings', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ref, lines: basket.lines }),
+      body: JSON.stringify({ ref, lines: basket.lines, reward: reward ? level?.id : undefined }),
       keepalive: true,
-    }).catch(() => {})
+    }).then(refreshPoints).catch(() => {})
   }
 
   return (
@@ -155,10 +181,18 @@ export default function Basket() {
               ))}
             </ul>
 
+            {points && <UsePoints points={points} total={basket.total} picked={level} onPick={setPickedId} onLeave={close} />}
+
             <div className="bk-foot">
+              {reward && (
+                <div className="bk-reward-line">
+                  <span>{rewardLabel(reward)}</span>
+                  <span>−{formatLKR(reward.off)}</span>
+                </div>
+              )}
               <div className="bk-total">
                 <span>Total</span>
-                <b>{formatLKR(basket.total)}</b>
+                <b>{formatLKR(totalAfter(basket.total, reward))}</b>
               </div>
               <a className="bk-send" href={href} target="_blank" rel="noopener noreferrer" onClick={saveBooking}>
                 Send booking on WhatsApp ↗

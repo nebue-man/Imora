@@ -1,14 +1,16 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { requireAdmin } from '@/lib/admin/session'
-import { attachAction, cancelAction, detachAction, keepOpenAction, markDoneAction } from '@/lib/bookings/actions'
+import { attachAction, cancelAction, detachAction, keepOpenAction, markDoneAction, removeRewardAction, addRewardAction } from '@/lib/bookings/actions'
 import { closeStaleBookings, findMembers, getBooking } from '@/lib/bookings/db'
 import { AUTO_CLOSE_DAYS, closesOn, POINTS_PER_JOB, SOURCE_LABEL, STATE_LABEL } from '@/lib/bookings/rules'
 import { displayPhone } from '@/lib/members/phone'
+import { pointsStanding, rewardLevels } from '@/lib/rewards/db'
+import { pointsText, rewardLabel, rewardProgress } from '@/lib/rewards/rules'
 import { formatLKR } from '@/lib/services/pricing'
 import { AdminBar } from '@/components/admin/AdminBar'
 import { ActionForm } from '@/components/admin/ActionForm'
-import { TextField } from '@/components/admin/fields'
+import { Checkbox, TextField } from '@/components/admin/fields'
 
 const day = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'Asia/Colombo' })
 const when = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Colombo' })
@@ -31,6 +33,10 @@ export default async function BookingAdminPage({
   // Members to attach: whatever the owner searched for, else whoever has this Booking's number.
   const lookFor = find ?? (member ? '' : b.phone ?? '')
   const candidates = !member && lookFor ? await findMembers(lookFor, 10) : []
+
+  const canAddReward = b.state === 'requested' && member && !b.reward
+  const [standing, levels] = canAddReward ? await Promise.all([pointsStanding(member.id), rewardLevels()]) : [null, []]
+  const usable = standing ? rewardProgress(levels, standing.available).usable : []
 
   return (
     <>
@@ -60,6 +66,7 @@ export default async function BookingAdminPage({
               <span>{i.discount && <s>{formatLKR(i.original)}</s>} {formatLKR(i.final)}</span>
             </li>
           ))}
+          {b.reward && <li><span>Reward: {rewardLabel(b.reward)}</span><span>−{formatLKR(b.reward.off)}</span></li>}
           <li className="ad-lines-total"><span>Total</span><span>{formatLKR(b.total)}</span></li>
         </ul>
 
@@ -108,6 +115,32 @@ export default async function BookingAdminPage({
           )}
         </section>
 
+        {b.state === 'requested' && (b.reward || member) && (
+          <section className="ad-section" aria-labelledby="h-reward">
+            <h2 id="h-reward">Reward</h2>
+            {b.reward ? (
+              <>
+                <p className="ad-hint">
+                  {pointsText(b.reward.points)} {b.reward.points === 1 ? 'is' : 'are'} held for this Booking: spent at Job done, or free again if it’s Cancelled.
+                  Removing the Reward puts the total back to {formatLKR(b.total + b.reward.off)}.
+                </p>
+                <ActionForm action={removeRewardAction.bind(null, b.id)} submitLabel="Remove Reward" inline danger />
+              </>
+            ) : (
+              <>
+                <p className="ad-hint">
+                  {member!.name} has {pointsText(standing!.available)} to use{standing!.held > 0 && ` (${standing!.held} more held for other Bookings)`}.
+                  {usable.length === 0 ? ' Not enough for a Reward yet.' : ' Add a Reward only if they ask for it. It comes off the total above.'}
+                  {b.source === 'basket' && ' If their WhatsApp message shows a Reward but this Booking doesn’t, their Points were already in use or the Reward had changed. Settle the price with them.'}
+                </p>
+                {usable.map((l) => (
+                  <ActionForm key={l.id} action={addRewardAction.bind(null, b.id, l.id)} submitLabel={`Use ${rewardLabel(l)}`} inline />
+                ))}
+              </>
+            )}
+          </section>
+        )}
+
         {b.state === 'requested' && (
           <>
             <section className="ad-section" aria-labelledby="h-done">
@@ -120,6 +153,13 @@ export default async function BookingAdminPage({
               <ActionForm action={markDoneAction.bind(null, b.id)} submitLabel="Mark Job done" inline confirm="Mark this Booking Job done? This can’t be undone.">
                 {member && (
                   <TextField name="points" label="Points for this job" inputMode="numeric" hint={`Leave empty for the usual ${POINTS_PER_JOB}.`} />
+                )}
+                {b.reward && (
+                  <Checkbox
+                    name="senderConfirmed"
+                    label={`The WhatsApp message came from ${member ? displayPhone(member.phone) : 'the Member’s number'}`}
+                    hint="A Reward only counts from the Member’s own number. If it came from another number, remove the Reward first."
+                  />
                 )}
               </ActionForm>
             </section>

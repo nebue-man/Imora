@@ -1,5 +1,5 @@
 import 'server-only'
-import { desc, eq, inArray, sum } from 'drizzle-orm'
+import { desc, eq, inArray } from 'drizzle-orm'
 import { db } from '@/lib/db/client'
 import { pointsEntries, welcomeFingerprints } from '@/lib/db/schema'
 import { welcomeFingerprints as fingerprintsOf, welcomeReward } from './welcome'
@@ -45,11 +45,6 @@ async function grantWelcomeReward(member: { id: string; email: string; phone: st
     db().insert(pointsEntries).values({ memberId: member.id, kind: 'welcome', points, note: 'Welcome reward' }).onConflictDoNothing(),
     remember,
   ])
-}
-
-export async function pointsBalance(memberId: string): Promise<number> {
-  const [row] = await db().select({ total: sum(pointsEntries.points) }).from(pointsEntries).where(eq(pointsEntries.memberId, memberId))
-  return Number(row?.total ?? 0)
 }
 
 /** A Member's Points history, newest first. */

@@ -5,7 +5,7 @@ import { FieldError } from './ActionForm'
 
 type Option = { id: string; label: string; group: string }
 
-/** "Applies to": a whole service, chosen sub-services, or chosen packages. */
+/** "Applies to": everything, a whole service, chosen sub-services, or chosen packages. */
 export function DiscountTargetField({ initial, services, subServices, packages }: {
   initial?: DiscountTarget
   services: { slug: ServiceSlug; name: string }[]
@@ -13,7 +13,7 @@ export function DiscountTargetField({ initial, services, subServices, packages }
   packages: Option[]
 }) {
   const [type, setType] = useState<DiscountTarget['type']>(initial?.type ?? 'service')
-  const picked = new Set(initial && initial.type !== 'service' ? initial.ids : [])
+  const picked = new Set(initial && 'ids' in initial ? initial.ids : [])
 
   const picker = (kind: 'subServices' | 'packages', options: Option[]) => (
     <div hidden={type !== kind}>
@@ -35,12 +35,15 @@ export function DiscountTargetField({ initial, services, subServices, packages }
     <fieldset className="ad-field">
       <legend className="ad-label">Applies to</legend>
       <div className="ad-segment">
-        {([['service', 'A whole service'], ['subServices', 'Some sub-services'], ['packages', 'Some packages']] as const).map(([v, label]) => (
+        {([['everything', 'Everything'], ['service', 'A whole service'], ['subServices', 'Some sub-services'], ['packages', 'Some packages']] as const).map(([v, label]) => (
           <label key={v} className="ad-check">
             <input type="radio" name="targetType" value={v} checked={type === v} onChange={() => setType(v)} />
             <span>{label}</span>
           </label>
         ))}
+      </div>
+      <div hidden={type !== 'everything'}>
+        <span className="ad-hint">A sale on every service. A fixed amount comes off each item, not off the whole basket.</span>
       </div>
       <div hidden={type !== 'service'}>
         <select name="targetService" defaultValue={initial?.type === 'service' ? initial.service : services[0]?.slug}>

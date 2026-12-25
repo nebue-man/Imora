@@ -121,3 +121,13 @@ test('bookingMessage ends with the Booking reference when there is one', () => {
   const r = resolveBasket([{ kind: 'subService', id: 'extra-hour', quantity: 1 }], catalog, '2027-03-15')
   assert.deepEqual(bookingMessage(r, 'IM-7K3Q9P').split('\n').slice(-2), ['Preferred date: ___', 'Booking ref: IM-7K3Q9P'])
 })
+
+test('bookingMessage shows a picked Reward and the total after it', () => {
+  const r = resolveBasket([{ kind: 'subService', id: 'extra-hour', quantity: 2 }], catalog, '2027-03-15')
+  assert.deepEqual(bookingMessage(r, 'IM-7K3Q9P', { points: 10, percent: 15, maxOff: 25000, off: 4500 }).split('\n').slice(2), [
+    'Reward (15% off for 10 Points): −LKR 4,500',
+    'Total: LKR 25,500',
+    'Preferred date: ___',
+    'Booking ref: IM-7K3Q9P',
+  ])
+})

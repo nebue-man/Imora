@@ -135,3 +135,16 @@ test('todayInColombo gives the Sri Lankan calendar day as YYYY-MM-DD, including 
   assert.equal(todayInColombo(new Date('2026-12-13T19:00:00Z')), '2026-12-14')
   assert.equal(todayInColombo(new Date('2027-03-05T10:00:00Z')), '2027-03-05')
 })
+
+test('a Discount on everything covers every Sub-service and Package, and still loses to a bigger one', () => {
+  const blackFriday = discount({ id: 'bf', kind: 'percent', value: 20, target: { type: 'everything' } })
+  const film = asSub(sub('wedding-film', 'video', 120000))
+  const signature = asPkg({ ...pkg(300000, []), id: 'signature' })
+  assert.equal(priceFor(film, [blackFriday], TODAY).final, 96000)
+  assert.equal(priceFor(signature, [blackFriday], TODAY).final, 240000)
+
+  const bigger = discount({ id: 'big', kind: 'percent', value: 30, target: { type: 'packages', ids: ['signature'] } })
+  const r = priceFor(signature, [blackFriday, bigger], TODAY)
+  assert.equal(r.final, 210000)
+  assert.equal(r.discount?.id, 'big')
+})

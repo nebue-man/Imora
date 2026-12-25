@@ -11,7 +11,8 @@ function describe(d: Discount, c: Catalog) {
   const off = d.kind === 'percent' ? `${d.value}% off` : `${formatLKR(d.value)} off`
   const t = d.target
   const on =
-    t.type === 'service' ? `all of ${c.services.find((s) => s.slug === t.service)?.name ?? t.service}`
+    t.type === 'everything' ? 'everything'
+    : t.type === 'service' ? `all of ${c.services.find((s) => s.slug === t.service)?.name ?? t.service}`
     : t.type === 'subServices' ? `${t.ids.length} sub-service${t.ids.length === 1 ? '' : 's'}`
     : `${t.ids.length} package${t.ids.length === 1 ? '' : 's'}`
   const when = d.startsOn && d.endsOn ? `${d.startsOn} to ${d.endsOn}` : d.startsOn ? `from ${d.startsOn}` : d.endsOn ? `until ${d.endsOn}` : 'no end date'

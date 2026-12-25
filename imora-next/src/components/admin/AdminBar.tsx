@@ -11,6 +11,7 @@ export function AdminBar({ email }: { email: string }) {
         <Link href="/admin/members">Members</Link>
         <Link href="/admin">Services</Link>
         <Link href="/admin/discounts">Discounts</Link>
+        <Link href="/admin/rewards">Rewards</Link>
         <a href="/photography" target="_blank" rel="noopener">View site ↗</a>
       </nav>
       <form action={logoutAction} className="ad-logout">

@@ -15,14 +15,14 @@ export default function PrivacyPage() {
   return (
     <article className="mb-wide mb-prose">
       <h1>Privacy</h1>
-      <p className="mb-lead">Last updated 21 December 2026. Imora is a photography, film and studio business in Sri Lanka.</p>
+      <p className="mb-lead">Last updated 25 December 2026. Imora is a photography, film and studio business in Sri Lanka.</p>
 
       <h2>What we keep about Members</h2>
       <ul>
         <li>Your name, email address and WhatsApp number, so you can sign in and so we can match your Bookings to you.</li>
         <li>Your password, stored only in a scrambled form we can’t read back.</li>
-        <li>Your Points history: what you earned, and when.</li>
-        <li>A record of each Booking you send us: the reference, your name and WhatsApp number, what you booked, the prices and the total.</li>
+        <li>Your Points history: what you earned and spent, and when.</li>
+        <li>A record of each Booking you send us: the reference, your name and WhatsApp number, what you booked, the prices, any Reward you used and the total.</li>
         <li>Whether you ticked “Send me offers”. We only email offers if you did, and you can untick it on your account page at any time.</li>
       </ul>
 
@@ -33,7 +33,7 @@ export default function PrivacyPage() {
       <p>Our website is hosted by Vercel, our database by Neon, and emails are sent through Resend. They store or pass on your details only to provide those services to us.</p>
 
       <h2>Deleting your account</h2>
-      <p>You can delete your account yourself on your <Link className="mb-inline" href="/account">account page</Link>. Your name, email address, WhatsApp number, password and Points are then removed for good.</p>
+      <p>You can delete your account yourself on your <Link className="mb-inline" href="/account">account page</Link>. Your name, email address, WhatsApp number, password and Points are then removed for good. Bookings that aren’t finished yet go back to their price without a Reward.</p>
       <p>We keep the records of your Bookings, including the name and WhatsApp number on them, because they are our business record of the work booked with us. They are no longer linked to an account. If you want them removed too, email us (see below) and we’ll remove them unless we still need them for our business records.</p>
       <p>We also keep a one-way code made from your email address and from your phone number. It can’t be turned back into either, and it contains no other details. It only lets us see that this email or number already received a Welcome reward, so the reward can’t be claimed twice by deleting and joining again.</p>
 

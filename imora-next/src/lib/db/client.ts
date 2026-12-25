@@ -6,6 +6,12 @@ export function hasDatabase(): boolean {
   return Boolean(process.env.DATABASE_URL)
 }
 
+/** True for Postgres' "already exists" error, when a unique value was taken a moment ago. */
+export function isUniqueViolation(e: unknown): boolean {
+  const err = e as { code?: string; cause?: { code?: string } } | null
+  return (err?.code ?? err?.cause?.code) === '23505'
+}
+
 let instance: ReturnType<typeof drizzle<typeof schema>> | null = null
 
 /** The shared database connection. Throws a clear error if DATABASE_URL isn't set. */

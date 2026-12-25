@@ -6,11 +6,12 @@ import { revalidatePath } from 'next/cache'
 import type { FormState } from '@/lib/admin/actions'
 import { requireAdmin } from '@/lib/admin/session'
 import { normalizePhone } from '@/lib/members/phone'
-import { pointsBalance } from '@/lib/members/rewards-db'
+import { applyRewardToBooking, pointsStanding, removeReward } from '@/lib/rewards/db'
+import { pointsText } from '@/lib/rewards/rules'
 import {
   adjustPoints, attachMember, cancelBookingById, changeMemberPhone, createBooking, detachMember, getMember, keepOpen, markBookingDone,
-  type ChangeResult,
 } from './db'
+import type { ChangeResult } from './rules'
 import { parseAdjustment, parseHandBooking } from './validate'
 
 const field = (fd: FormData) => (name: string) => {
@@ -43,7 +44,7 @@ export async function addBookingByHand(_prev: FormState, fd: FormData): Promise<
 
 export async function markDoneAction(id: number, _prev: FormState, fd: FormData): Promise<FormState> {
   await requireAdmin()
-  return afterChange(id, await markBookingDone(id, field(fd)('points')))
+  return afterChange(id, await markBookingDone(id, field(fd)('points'), field(fd)('senderConfirmed') === 'on'))
 }
 
 export async function cancelAction(id: number, _prev: FormState, _fd: FormData): Promise<FormState> {
@@ -56,6 +57,16 @@ export async function attachAction(id: number, _prev: FormState, fd: FormData): 
   const memberId = field(fd)('memberId')
   if (!memberId) return { error: 'Pick a Member first.' }
   return afterChange(id, await attachMember(id, memberId))
+}
+
+export async function addRewardAction(id: number, levelId: number, _prev: FormState, _fd: FormData): Promise<FormState> {
+  await requireAdmin()
+  return afterChange(id, await applyRewardToBooking(id, levelId))
+}
+
+export async function removeRewardAction(id: number, _prev: FormState, _fd: FormData): Promise<FormState> {
+  await requireAdmin()
+  return afterChange(id, await removeReward(id))
 }
 
 export async function keepOpenAction(id: number, _prev: FormState, _fd: FormData): Promise<FormState> {
@@ -71,14 +82,13 @@ export async function detachAction(id: number, _prev: FormState, _fd: FormData):
 export async function adjustPointsAction(memberId: string, _prev: FormState, fd: FormData): Promise<FormState> {
   await requireAdmin()
   if (!(await getMember(memberId))) return { error: 'That Member no longer exists.' }
-  const parsed = parseAdjustment(Object.fromEntries(fd), await pointsBalance(memberId))
+  const parsed = parseAdjustment(Object.fromEntries(fd), (await pointsStanding(memberId)).available)
   if (!parsed.ok) return { errors: parsed.errors }
   if (!(await adjustPoints(memberId, parsed.value.points, parsed.value.note))) {
     return { errors: { points: 'Their balance changed a moment ago. Reload the page and try again.' } }
   }
   revalidatePath(`/admin/members/${memberId}`)
-  const n = Math.abs(parsed.value.points)
-  return { message: `${parsed.value.points > 0 ? 'Added' : 'Removed'} ${n} Point${n === 1 ? '' : 's'}.` }
+  return { message: `${parsed.value.points > 0 ? 'Added' : 'Removed'} ${pointsText(Math.abs(parsed.value.points))}.` }
 }
 
 export async function changePhoneAction(memberId: string, _prev: FormState, fd: FormData): Promise<FormState> {

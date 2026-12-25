@@ -2,13 +2,15 @@ import 'server-only'
 // Reading and changing Bookings, and the Points they earn. The rules themselves
 // are in rules.ts; this file only applies them to the database.
 import { and, desc, eq, ilike, isNotNull, isNull, lte, or, sql } from 'drizzle-orm'
-import { db } from '@/lib/db/client'
+import { db, isUniqueViolation } from '@/lib/db/client'
 import * as t from '@/lib/db/schema'
 import { normalizePhone } from '@/lib/members/phone'
 import { fingerprintSecret } from '@/lib/members/rewards-db'
 import { welcomeFingerprints } from '@/lib/members/welcome'
+import { availablePoints, lockMember, withoutReward } from '@/lib/rewards/db'
+import { pointsText } from '@/lib/rewards/rules'
 import { newBookingRef, type BookingItem } from './record'
-import { AUTO_CLOSE_DAYS, autoCloseCutoff, cancelBooking, markJobDone, type BookingSource, type BookingState } from './rules'
+import { AUTO_CLOSE_DAYS, autoCloseCutoff, cancelBooking, markJobDone, type BookingSource, type BookingState, type ChangeResult } from './rules'
 
 export type Booking = typeof t.bookings.$inferSelect
 
@@ -96,30 +98,30 @@ export async function bookingsForMember(memberId: string) {
   return db().select().from(t.bookings).where(eq(t.bookings.memberId, memberId)).orderBy(desc(t.bookings.createdAt), desc(t.bookings.id))
 }
 
-export type ChangeResult = { ok: true; message: string } | { ok: false; error: string }
-
 /**
  * Job done. The state change and the Points are one transaction, and the
  * Points are written only if this very step moved the Booking to Job done
  * with a Member attached, so a Cancel or a second click at the same moment
- * can't produce Points for nothing or Points twice.
+ * can't produce Points for nothing or Points twice. The Points held for a
+ * Reward are spent in the same transaction.
  */
-export async function markBookingDone(id: number, pointsInput: string): Promise<ChangeResult> {
+export async function markBookingDone(id: number, pointsInput: string, senderConfirmed: boolean): Promise<ChangeResult> {
   const [b] = await db().select().from(t.bookings).where(eq(t.bookings.id, id))
   if (!b) return { ok: false, error: 'This Booking no longer exists.' }
-  const decision = markJobDone(b, pointsInput)
+  const decision = markJobDone(b, pointsInput, senderConfirmed)
   if (!decision.ok) return decision
 
   const now = new Date()
   const d = db()
+  const sameReward = b.reward ? isNotNull(t.bookings.reward) : isNull(t.bookings.reward)
   const sameMember = b.memberId ? eq(t.bookings.memberId, b.memberId) : isNull(t.bookings.memberId)
   const doneNow = and(eq(t.bookings.id, id), eq(t.bookings.state, 'done'), eq(t.bookings.doneAt, now), isNotNull(t.bookings.memberId))
   const [updated] = await d.batch([
     d.update(t.bookings)
       .set({ state: 'done', doneAt: now, updatedAt: now })
-      // Only if nothing changed since the decision above: still Requested, same Member.
+      // Only if nothing changed since the decision above: still Requested, same Member, Reward neither added nor removed.
       // A Member attached meanwhile would otherwise get Job done with 0 Points.
-      .where(and(eq(t.bookings.id, id), eq(t.bookings.state, 'requested'), sameMember))
+      .where(and(eq(t.bookings.id, id), eq(t.bookings.state, 'requested'), sameMember, sameReward))
       .returning({ memberId: t.bookings.memberId }),
     d.insert(t.pointsEntries)
       .select(
@@ -135,11 +137,24 @@ export async function markBookingDone(id: number, pointsInput: string): Promise<
         }).from(t.bookings).where(sql`${doneNow} and ${decision.points} > 0`),
       )
       .onConflictDoNothing(),
+    d.insert(t.pointsEntries)
+      .select(
+        d.select({
+          id: sql<number>`nextval(pg_get_serial_sequence('points_entries', 'id'))`.as('id'),
+          memberId: sql<string>`${t.bookings.memberId}`.as('member_id'),
+          kind: sql<'reward'>`'reward'`.as('kind'),
+          points: sql<number>`-(${t.bookings.reward}->>'points')::int`.as('points'),
+          note: sql<string>`${`Reward used: ${b.reward?.percent}% off ${b.ref}`}`.as('note'),
+          bookingId: t.bookings.id,
+          createdAt: sql<Date>`${now.toISOString()}::timestamptz`.as('created_at'),
+        }).from(t.bookings).where(and(doneNow, isNotNull(t.bookings.reward))),
+      )
+      .onConflictDoNothing(),
   ])
   if (updated.length === 0) return { ok: false, error: 'Someone changed this Booking a moment ago. Reload the page.' }
   const memberId = updated[0].memberId
   if (!memberId) return { ok: true, message: 'Marked Job done. No Member is attached, so no Points were given.' }
-  return { ok: true, message: `Marked Job done. ${decision.points} Point${decision.points === 1 ? '' : 's'} added.` }
+  return { ok: true, message: `Marked Job done. ${pointsText(decision.points)} added${b.reward ? `, ${pointsText(b.reward.points)} spent on the Reward` : ''}.` }
 }
 
 export async function cancelBookingById(id: number): Promise<ChangeResult> {
@@ -167,7 +182,8 @@ export async function attachMember(bookingId: number, memberId: string): Promise
   if (!m) return { ok: false, error: 'That Member no longer exists.' }
   const [row] = await db()
     .update(t.bookings)
-    .set({ memberId: m.id, phone: sql`coalesce(${t.bookings.phone}, ${m.phone})`, updatedAt: new Date() })
+    // A Reward left by a deleted account was never paid for with this Member's Points.
+    .set({ ...withoutReward(), memberId: m.id, phone: sql`coalesce(${t.bookings.phone}, ${m.phone})`, updatedAt: new Date() })
     .where(and(eq(t.bookings.id, bookingId), isNull(t.bookings.memberId)))
     .returning({ state: t.bookings.state })
   if (!row) return { ok: false, error: 'This Booking already has a Member, or no longer exists. Reload the page.' }
@@ -190,11 +206,11 @@ export async function keepOpen(bookingId: number): Promise<ChangeResult> {
   return row ? { ok: true, message: `Kept open for another ${AUTO_CLOSE_DAYS} days.` } : { ok: false, error: 'Only a Requested Booking can be kept open.' }
 }
 
-/** Only while Requested: once Job done, the Points belong to that Member. */
+/** Only while Requested: once Job done, the Points belong to that Member. A Reward goes with the Member, so its Points are free again. */
 export async function detachMember(bookingId: number): Promise<ChangeResult> {
   const [row] = await db()
     .update(t.bookings)
-    .set({ memberId: null, updatedAt: new Date() })
+    .set({ ...withoutReward(), memberId: null, updatedAt: new Date() })
     .where(and(eq(t.bookings.id, bookingId), eq(t.bookings.state, 'requested')))
     .returning({ id: t.bookings.id })
   return row ? { ok: true, message: 'Detached.' } : { ok: false, error: 'Only a Requested Booking can be detached.' }
@@ -236,13 +252,13 @@ export async function getMember(id: string) {
 
 /**
  * Adds or removes Points by hand. The note shows in the Member's history.
- * The balance check is part of the insert, so two removals at the same moment
- * can't take a Member below 0. False if it would have.
+ * Held Points can't be removed. The check is part of the insert, made while the
+ * Member is locked, so nothing else at the same moment can take them below 0.
+ * False if it would have.
  */
 export async function adjustPoints(memberId: string, points: number, note: string): Promise<boolean> {
   const d = db()
-  const balance = d.select({ total: sql`coalesce(sum(${t.pointsEntries.points}), 0)` }).from(t.pointsEntries).where(eq(t.pointsEntries.memberId, memberId))
-  const rows = await d
+  const insert = d
     .insert(t.pointsEntries)
     .select(
       // Every column, in table order (Drizzle's rule for insert-from-select).
@@ -254,9 +270,10 @@ export async function adjustPoints(memberId: string, points: number, note: strin
         note: sql<string>`${note}`.as('note'),
         bookingId: sql<number | null>`null::int`.as('booking_id'),
         createdAt: sql<Date>`now()`.as('created_at'),
-      }).from(t.members).where(and(eq(t.members.id, memberId), sql`(${balance}) + ${points} >= 0`)),
+      }).from(t.members).where(and(eq(t.members.id, memberId), sql`${availablePoints(memberId)} + ${points} >= 0`)),
     )
     .returning({ id: t.pointsEntries.id })
+  const [, rows] = await d.batch([lockMember(memberId), insert])
   return rows.length > 0
 }
 
@@ -278,9 +295,7 @@ export async function changeMemberPhone(memberId: string, phone: string): Promis
     return rows.length ? { ok: true, message: 'Phone number changed.' } : { ok: false, error: 'That Member no longer exists.' }
   } catch (e) {
     // The unique constraint, if another Member took the number a moment ago.
-    if (String((e as { code?: string })?.code ?? (e as { cause?: { code?: string } })?.cause?.code) === '23505') {
-      return { ok: false, error: 'Another Member already has that number.' }
-    }
+    if (isUniqueViolation(e)) return { ok: false, error: 'Another Member already has that number.' }
     throw e
   }
 }

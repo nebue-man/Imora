@@ -18,15 +18,15 @@ export interface Adjustment {
 /** A guard against typos such as 3000 for 30. */
 export const MAX_ADJUSTMENT = 1000
 
-/** Adding or removing Points by hand. `balance` is the Member's current balance. */
-export function parseAdjustment(input: Record<string, unknown>, balance: number): Parsed<Adjustment> {
+/** Adding or removing Points by hand. `available` is what they have, leaving out Points held for a Reward. */
+export function parseAdjustment(input: Record<string, unknown>, available: number): Parsed<Adjustment> {
   const errors: Record<string, string> = {}
   const typed = str(input.points).trim()
   const points = Number(typed)
   if (!/^[+-]?\d+$/.test(typed) || points === 0 || Math.abs(points) > MAX_ADJUSTMENT) {
     errors.points = `Enter a whole number like 3 or -2 (not 0, at most ${MAX_ADJUSTMENT.toLocaleString('en-US')} either way).`
-  } else if (balance + points < 0) {
-    errors.points = `They have ${balance} Point${balance === 1 ? '' : 's'}, so you can remove at most ${balance}.`
+  } else if (available + points < 0) {
+    errors.points = `You can remove at most ${available}. Points held for a Reward don’t count.`
   }
 
   const note = str(input.note).trim()

@@ -6,7 +6,8 @@ import { bookingsForMember, closeStaleBookings, getMember } from '@/lib/bookings
 import { STATE_LABEL } from '@/lib/bookings/rules'
 import { MAX_ADJUSTMENT } from '@/lib/bookings/validate'
 import { displayPhone } from '@/lib/members/phone'
-import { pointsBalance, pointsHistory } from '@/lib/members/rewards-db'
+import { pointsHistory } from '@/lib/members/rewards-db'
+import { pointsStanding } from '@/lib/rewards/db'
 import { formatLKR } from '@/lib/services/pricing'
 import { AdminBar } from '@/components/admin/AdminBar'
 import { ActionForm } from '@/components/admin/ActionForm'
@@ -20,7 +21,7 @@ export default async function MemberAdminPage({ params }: { params: Promise<{ id
   const member = await getMember(id)
   if (!member) notFound()
   await closeStaleBookings()
-  const [balance, history, bookings] = await Promise.all([pointsBalance(id), pointsHistory(id), bookingsForMember(id)])
+  const [{ available, held }, history, bookings] = await Promise.all([pointsStanding(id), pointsHistory(id), bookingsForMember(id)])
 
   return (
     <>
@@ -29,7 +30,7 @@ export default async function MemberAdminPage({ params }: { params: Promise<{ id
         <p><Link href="/admin/members" className="ad-back">← Members</Link></p>
         <h1>{member.name}</h1>
         <dl className="ad-facts">
-          <dt>Points</dt><dd><b>{balance}</b></dd>
+          <dt>Points</dt><dd><b>{available}</b>{held > 0 && ` to use, and ${held} held for open Bookings`}</dd>
           <dt>WhatsApp</dt><dd>{displayPhone(member.phone)}</dd>
           <dt>Email</dt><dd>{member.email}{!member.emailVerified && ' (not confirmed yet)'}</dd>
           <dt>Offers by email</dt><dd>{member.offers ? 'Yes' : 'No'}</dd>

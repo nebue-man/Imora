@@ -3,6 +3,7 @@ import { createBooking } from '@/lib/bookings/db'
 import { bookingFromBasket, isBookingRef } from '@/lib/bookings/record'
 import { allowAttempt, clientIp } from '@/lib/members/limit'
 import { currentMember } from '@/lib/members/session'
+import { applyRewardToBooking } from '@/lib/rewards/db'
 import { todayInColombo } from '@/lib/services/day'
 import { loadCatalog } from '@/lib/services/repo'
 
@@ -28,7 +29,7 @@ export async function POST(req: NextRequest) {
   if (!fromThisSite(req)) return emptyResponse(403)
   if (!req.headers.get('content-type')?.startsWith('application/json')) return emptyResponse(415)
 
-  let body: { ref?: unknown; lines?: unknown }
+  let body: { ref?: unknown; lines?: unknown; reward?: unknown }
   try {
     body = await req.json()
   } catch {
@@ -43,7 +44,7 @@ export async function POST(req: NextRequest) {
   // A signed-in Member's Booking is theirs from the start (once their email is confirmed).
   const signedIn = await currentMember().catch(() => null)
   const member = signedIn?.emailVerified ? signedIn : null
-  await createBooking({
+  const saved = await createBooking({
     source: 'basket',
     ref: body.ref,
     memberId: member?.id ?? null,
@@ -52,5 +53,11 @@ export async function POST(req: NextRequest) {
     items: booking.items,
     total: booking.total,
   })
+  // The Reward they picked. If it can't be used after all (say its Points went to another
+  // Booking a moment ago), the Booking stays saved at its price without it, and /admin shows no Reward.
+  if (saved && member && Number.isInteger(body.reward)) {
+    const r = await applyRewardToBooking(saved.id, body.reward as number)
+    if (!r.ok) console.warn(`[bookings] ${saved.ref} saved without its Reward: ${r.error}`)
+  }
   return emptyResponse(204)
 }

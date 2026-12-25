@@ -2,11 +2,13 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Field, MemberForm } from '@/components/members/MemberForm'
 import { changeEmailAction, deleteAccountAction, signOutAction, updateProfileAction } from '@/lib/members/actions'
-import { ensureWelcomeReward, pointsBalance, pointsHistory } from '@/lib/members/rewards-db'
+import { ensureWelcomeReward, pointsHistory } from '@/lib/members/rewards-db'
 import { requireMember } from '@/lib/members/session'
 import { displayPhone } from '@/lib/members/phone'
 import { bookingsForMember, closeStaleBookings } from '@/lib/bookings/db'
 import { STATE_LABEL } from '@/lib/bookings/rules'
+import { pointsStanding, rewardLevels } from '@/lib/rewards/db'
+import { pointsText, rewardLabel, rewardProgress } from '@/lib/rewards/rules'
 import { formatLKR } from '@/lib/services/pricing'
 
 export const metadata: Metadata = { title: 'My account | Imora' }
@@ -19,9 +21,11 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   // Catches a Welcome reward whose first try failed at confirmation. Does nothing once decided.
   await ensureWelcomeReward(member).catch((e) => console.error('[members] Welcome reward retry failed', e))
   await closeStaleBookings().catch((e) => console.error('[bookings] auto-close failed', e))
-  const [balance, history, bookings, { welcome }] = await Promise.all([
-    pointsBalance(member.id), pointsHistory(member.id), bookingsForMember(member.id), searchParams,
+  const [{ available, held }, history, bookings, levels, { welcome }] = await Promise.all([
+    pointsStanding(member.id), pointsHistory(member.id), bookingsForMember(member.id), rewardLevels(), searchParams,
   ])
+  const { usable, next } = rewardProgress(levels, available)
+  const holding = bookings.filter((b) => b.state === 'requested' && b.reward)
 
   return (
     <div className="mb-wide">
@@ -29,9 +33,29 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
       {welcome && <p className="mb-note" role="status" style={{ marginBottom: 24 }}>Your email is confirmed. Welcome to Imora.</p>}
 
       <div className="mb-points" aria-label="Points balance">
-        <b>{balance}</b>
-        <span>{balance === 1 ? 'Point' : 'Points'}. Every finished job adds more, and Points become money off a later Booking.</span>
+        <b>{available}</b>
+        <span>
+          {available === 1 ? 'Point' : 'Points'} to use{held > 0 && `, and ${held} held for Bookings you’ve sent`}. Every finished job adds more.
+        </span>
       </div>
+
+      {levels.length > 0 && (
+        <section className="mb-section" aria-labelledby="h-rewards">
+          <h2 id="h-rewards">Rewards</h2>
+          <p className="mb-lead">
+            {usable.length > 0 && 'You have enough for a Reward. Pick it under “Use your Points” in the Basket, or keep saving. '}
+            {next && `${pointsText(next.missing)} more for ${next.level.percent}% off.`}
+          </p>
+          <ul className="mb-history">
+            {levels.map((l) => (
+              <li key={l.id}>
+                <span>{rewardLabel(l)} <small className="mb-ref">up to {formatLKR(l.maxOff)}</small></span>
+                <span>{l.points <= available ? 'Ready to use' : `${pointsText(l.points - available)} to go`}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className="mb-section" aria-labelledby="h-bookings">
         <h2 id="h-bookings">Your Bookings</h2>
@@ -43,7 +67,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
               <li key={b.id}>
                 <span>
                   {b.items.map((i) => (i.quantity > 1 ? `${i.name} ×${i.quantity}` : i.name)).join(', ')}
-                  <small className="mb-ref"> · {b.ref} · {formatLKR(b.total)}</small>
+                  <small className="mb-ref"> · {b.ref} · {formatLKR(b.total)}{b.reward && ` with ${b.reward.percent}% Reward`}</small>
                 </span>
                 <span>
                   <time dateTime={b.createdAt.toISOString()}>{day.format(b.createdAt)}</time> · {STATE_LABEL[b.state]}
@@ -56,10 +80,16 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
 
       <section className="mb-section" aria-labelledby="h-history">
         <h2 id="h-history">Points history</h2>
-        {history.length === 0 ? (
+        {history.length === 0 && holding.length === 0 ? (
           <p className="mb-lead">No Points yet. Your first finished job will show here.</p>
         ) : (
           <ul className="mb-history">
+            {holding.map((b) => (
+              <li key={`held-${b.id}`}>
+                <span>Held for {b.reward!.percent}% off, {b.ref}</span>
+                <span>{b.reward!.points} held</span>
+              </li>
+            ))}
             {history.map((e) => (
               <li key={e.id}>
                 <span>{e.note}</span>
@@ -104,7 +134,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
       <section className="mb-section mb-danger" aria-labelledby="h-delete">
         <h2 id="h-delete">Delete my account</h2>
         <p className="mb-lead">
-          This removes your details and Points for good. It can’t be undone. <Link className="mb-inline" href="/privacy">What we keep afterwards</Link>.
+          This removes your details and Points for good, including any Reward on a Booking that isn’t finished yet. It can’t be undone. <Link className="mb-inline" href="/privacy">What we keep afterwards</Link>.
         </p>
         <MemberForm action={deleteAccountAction} submitLabel="Delete my account" pendingLabel="Deleting…" danger>
           <Field name="password" label="Your password" type="password" autoComplete="current-password" required />

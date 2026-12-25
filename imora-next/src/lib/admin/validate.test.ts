@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { isPhotoUrl, parseDiscount, parsePackage, parsePrice, parseService, parseSubService } from './validate.ts'
+import { isPhotoUrl, parseDiscount, parsePackage, parsePrice, parseRewardLevel, parseService, parseSubService } from './validate.ts'
 
 test('parsePrice accepts whole LKR amounts above zero, with or without commas', () => {
   assert.deepEqual(parsePrice('185000'), { ok: true, value: 185000 })
@@ -87,4 +87,18 @@ test('isPhotoUrl only accepts https photos from hosts the site can display', () 
   assert.equal(isPhotoUrl('https://evil.example.com/a.jpg'), false)
   assert.equal(isPhotoUrl('http://abc.public.blob.vercel-storage.com/a.jpg'), false)
   assert.equal(isPhotoUrl('https://public.blob.vercel-storage.com.evil.com/a.jpg'), false)
+})
+
+test('a Discount can apply to everything, with nothing else to choose', () => {
+  const r = parseDiscount({ name: 'Black Friday', kind: 'percent', value: '20', targetType: 'everything', visible: 'on' })
+  assert.ok(r.ok)
+  assert.deepEqual(r.value.target, { type: 'everything' })
+})
+
+test('a Reward level needs whole Points, a percentage from 1 to 100 and a maximum in rupees', () => {
+  assert.deepEqual(parseRewardLevel({ points: '10', percent: '15', maxOff: '25,000' }), { ok: true, value: { points: 10, percent: 15, maxOff: 25000 } })
+  const bad = parseRewardLevel({ points: '0', percent: '101', maxOff: '' })
+  assert.ok(!bad.ok)
+  assert.deepEqual(Object.keys(bad.errors).sort(), ['maxOff', 'percent', 'points'])
+  assert.equal(parseRewardLevel({ points: '1.5', percent: '15', maxOff: '100' }).ok, false)
 })

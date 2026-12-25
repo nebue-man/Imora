@@ -4,6 +4,7 @@ import { sql } from 'drizzle-orm'
 import { bigint, boolean, index, integer, jsonb, pgTable, primaryKey, serial, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
 import type { BookingItem } from '../bookings/record.ts'
 import type { BookingSource, BookingState } from '../bookings/rules.ts'
+import type { PickedReward } from '../rewards/rules.ts'
 import type { DiscountTarget, ServiceSlug } from '../services/types.ts'
 
 export const services = pgTable('services', {
@@ -161,7 +162,10 @@ export const bookings = pgTable(
     customerName: text('customer_name').notNull().default(''),
     /** The items, Prices and Discounts as they were when it was saved. */
     items: jsonb('items').$type<BookingItem[]>().notNull(),
+    /** What the customer pays: after Discounts, and after the Reward if one is used. */
     total: integer('total').notNull(),
+    /** The Reward used on it. Its Points are held while the Booking is Requested (src/lib/rewards/rules.ts). */
+    reward: jsonb('reward').$type<PickedReward>(),
     /** Closed by the 60-day rule rather than by the owner. */
     closedAutomatically: boolean('closed_automatically').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -173,8 +177,17 @@ export const bookings = pgTable(
   (t) => [index('bookings_state').on(t.state, t.updatedAt), index('bookings_member').on(t.memberId), index('bookings_phone').on(t.phone)],
 )
 
-/** Why a Points entry exists. */
-export type PointsKind = 'welcome' | 'job' | 'adjust'
+/** The Rewards on offer, set by the Shop owner in /admin. One per number of Points. */
+export const rewardLevels = pgTable('reward_levels', {
+  id: serial('id').primaryKey(),
+  points: integer('points').notNull().unique(),
+  percent: integer('percent').notNull(),
+  /** The most it can take off, in LKR. */
+  maxOff: integer('max_off').notNull(),
+})
+
+/** Why a Points entry exists. 'reward' is Points spent on a Reward at Job done. */
+export type PointsKind = 'welcome' | 'job' | 'adjust' | 'reward'
 
 /** A Member's Points history: every change is one row, and the balance is the sum. */
 export const pointsEntries = pgTable(
@@ -185,7 +198,7 @@ export const pointsEntries = pgTable(
     kind: text('kind').$type<PointsKind>().notNull(),
     points: integer('points').notNull(),
     note: text('note').notNull().default(''),
-    /** The Booking a 'job' entry is for. */
+    /** The Booking a 'job' or 'reward' entry is for. */
     bookingId: integer('booking_id').references(() => bookings.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -194,6 +207,8 @@ export const pointsEntries = pgTable(
     uniqueIndex('points_entries_one_welcome').on(t.memberId).where(sql`${t.kind} = 'welcome'`),
     // One Job done entry per Booking, even if the owner double-clicks.
     uniqueIndex('points_entries_one_per_job').on(t.bookingId).where(sql`${t.kind} = 'job'`),
+    // A Reward's Points are spent once per Booking.
+    uniqueIndex('points_entries_one_per_reward').on(t.bookingId).where(sql`${t.kind} = 'reward'`),
   ],
 )
 
