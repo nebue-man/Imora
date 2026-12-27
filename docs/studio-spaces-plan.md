@@ -1,0 +1,57 @@
+# Studio Spaces and the live calendar — agreed plan
+
+Agreed with the project owner on 2026-12-27. Terms are defined in `/GLOSSARY.md`; why the calendar is our own is in `docs/adr/0003`.
+
+## Scope
+
+- **Four Spaces, always:** Infinity Room, Audio Studio, Podcast Space, Color Wall. The Admin edits what is inside each one, not the list. All four can be hired now, and all four are independent: different customers can use them at the same time.
+- **Hire or Service?** In a Space the customer runs their own session. If Imora's team produces it, it is a Service on the Photography side. The Podcast Space and Audio Studio pages and the Podcast & Audio Production page link to each other. "Audio recording" stays a Sub-service because our engineer runs it.
+- **No editing with a hire.** The customer leaves with raw recordings. Editing is sold as a Service.
+
+## Pages
+
+- `/studio` shows the four Spaces as tall photo panels filling the screen. The one pointed at widens and shows its details. On phones they stack.
+- Each Space has its own page: `/studio/infinity-room`, `/studio/audio-studio`, `/studio/podcast-space`, `/studio/color-wall`. It shows photos, a 3D view, what's included, the Hourly price and the Studio packages.
+- The old `/studio` content (3D room, camera angles, equipment) moves to the Podcast Space page.
+- Photos are stock placeholders until the owner sends real ones. The owner will also send a 3D render of each Space, expected as 360° images. Until then the Podcast Space keeps its 3D room and the others get a simple placeholder model.
+
+## Prices
+
+- Each Space has an **Hourly price** (the customer picks the hours) and its own **Studio packages** (set hours plus Inclusions at one Price).
+- Discounts work on Spaces: "everything" includes them, and a Discount can target one Space or chosen Studio packages. Points and Rewards already cover both sides.
+
+Placeholders, until the owner sets the real ones:
+
+| Space | Per hour (LKR) | Studio package 1 | Studio package 2 |
+|---|---|---|---|
+| Infinity Room | 10,000 | Half day: 4 hours, lighting kit, 45,000 | Full day: 8 hours, lighting kit, studio assistant, 85,000 |
+| Audio Studio | 8,000 | Voice session: 2 hours, microphone, headphones, 18,000 | Album day: 8 hours, full microphone set, 60,000 |
+| Podcast Space | 12,000 | Episode: 2 hours, 3 cameras, 4 microphones, 28,000 | Series day: 8 hours, 3 cameras, 4 microphones, 90,000 |
+| Color Wall | 6,000 | Quick shoot: 2 hours, 1 wall colour, 15,000 | Half day: 4 hours, 2 wall colours, 28,000 |
+
+## Calendar rules
+
+- Open every day, 8 am to 8 pm, the same for all Spaces. The owner can change the hours and close single days.
+- Whole hours, starting on the hour. Shortest hire 2 hours, longest one opening day. More days are separate lines.
+- 30 minutes between customers, so the next start is on the following hour.
+- Booked at least 24 hours and at most 90 days ahead.
+- The Studio calendar in the Admin is the master. The owner adds phone bookings, maintenance and Imora's own shoots to it.
+
+## Booking a Slot
+
+- Each Space is its own Basket line, with its own day, start time and hours. Everything in the Basket, Services included, is sent as one Booking.
+- To hold a Slot a visitor gives a name and WhatsApp number. Members have theirs filled in. One number can have at most 3 Holds that aren't Confirmed.
+- The site takes the Hold **before** WhatsApp opens, then shows until when it is held and an "Open WhatsApp" button. If the Slot has just gone, it says so and offers other times. Bookings without a Space work as before.
+- A Hold lasts 24 hours. If the owner doesn't Confirm, only the Slot is freed. The Booking stays in the list marked "Hold ran out", and can still be Confirmed if the Slot is free.
+- A Confirmed Booking is never closed by the 60-day rule before its session date.
+- Only the owner changes or cancels a Slot, in the Admin. They can move it, or remove one Space from a Booking. Cancelling the Booking frees all its Slots.
+- Two people can never hold the same Slot, even if they send at the same moment. The database enforces this, not only the page.
+
+## Stages (each tested and committed on `dev`)
+
+1. **The look.** The `/studio` panels, the four Space pages, homepage and footer wording. Data comes from one placeholder file.
+2. **Admin.** Spaces, Hourly prices, Studio packages, photos, and Discounts on them. The data moves into the database. Each Space can then have several photos; stage 1 shows one.
+3. **Calendar.** Opening hours, closed days, blocked times and phone bookings in the Admin. The opening hours on the Space pages, fixed text until then, follow the Admin.
+4. **Booking.** Choosing a time, the Basket, Holds and Confirming. The privacy page is updated, because names and numbers of non-Members are now stored.
+
+Until stage 4 the Space pages use an "Ask on WhatsApp" button. Testing uses the preview database only. **`dev` must not go to `main` while the prices are placeholders**, and the live site changes only when the owner approves the launch.

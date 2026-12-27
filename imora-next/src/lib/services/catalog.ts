@@ -76,7 +76,7 @@ export const catalog: Catalog = {
     // Podcast & Audio Production
     { id: 'pod-recording', service: 'podcast', name: 'Podcast recording', description: 'Price per episode.', inclusions: [], price: 15000, repeatable: true, visible: true },
     { id: 'pod-multicam', service: 'podcast', name: 'Multi-camera podcast production', description: 'Audio and video of every speaker. Price per episode.', inclusions: [], price: 35000, repeatable: true, visible: true },
-    { id: 'pod-audio', service: 'podcast', name: 'Audio recording', description: 'Price per studio hour.', inclusions: [], price: 8000, repeatable: true, visible: true },
+    { id: 'pod-audio', service: 'podcast', name: 'Audio recording', description: 'Recorded by our engineer. Price per studio hour.', inclusions: [], price: 8000, repeatable: true, visible: true },
     { id: 'pod-voiceover', service: 'podcast', name: 'Voice-over recording', description: 'Price per script.', inclusions: [], price: 10000, repeatable: true, visible: true },
     { id: 'pod-mixing', service: 'podcast', name: 'Audio editing & mixing', description: 'Price per track or episode.', inclusions: [], price: 12000, repeatable: true, visible: true },
     { id: 'pod-interview', service: 'podcast', name: 'Interview production', description: 'Recorded and edited interviews.', inclusions: [], price: 45000, repeatable: false, visible: true },

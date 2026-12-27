@@ -5,4 +5,6 @@ export const PHONE_DISPLAY = '+94 00 000 0000'
 
 export const WA_NUMBER = PHONE_NUMBER
 export const WA_TEXT = 'Hi Imora, I would like to enquire about a shoot.'
-export const WA_HREF = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(WA_TEXT)}`
+/** Opens WhatsApp to Imora with this message ready to send. */
+export const waHref = (text: string) => `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(text)}`
+export const WA_HREF = waHref(WA_TEXT)

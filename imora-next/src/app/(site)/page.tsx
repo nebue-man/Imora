@@ -62,8 +62,8 @@ export default function HomePage() {
           <div className="pick-in">
             <h2>Studio<br />Services</h2>
             <p>
-              A fully treated room for podcasts and long-form conversation —
-              multi-camera, broadcast audio, same-week delivery.
+              Four Spaces to hire by the hour: the Infinity Room, Audio Studio,
+              Podcast Space and Color Wall.
             </p>
             <span className="pick-go">Enter <span>→</span></span>
           </div>
