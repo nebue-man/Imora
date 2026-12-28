@@ -56,12 +56,18 @@ Placeholders, until the owner sets the real ones:
 
 Stage 2 needs migration 0005 (`npm run db:setup`, which also loads the starter Spaces) on a database **before** its code is deployed there: every page that reads the Catalog, not only `/studio`, now reads the new tables. Done on the preview database 2026-12-28; the live one is still to do.
 
-Stage 3 needs migration 0006 in the same way. It adds the Postgres extension `btree_gist`, which the two constraints that stop clashing Slots need. The gap is between customers only: blocked time can touch a customer's Slot, so the owner blocks clearing-up time too if a shoot needs it. The limits of 24 hours and 90 days are for visitors, not for the owner. Until stage 4, a phone booking in the calendar isn't linked to a Booking.
+Stage 3 needs migration 0006 in the same way. It adds the Postgres extension `btree_gist`, which the two constraints that stop clashing Slots need. The gap is between customers only: blocked time can touch a customer's Slot, so the owner blocks clearing-up time too if a shoot needs it. The limits of 24 hours and 90 days are for visitors, not for the owner.
 
-For stage 4:
-- The constraints can't look at the clock, so a Hold that ran out still blocks its time until its row is deleted. Delete those in the same transaction that takes the new Hold.
-- The Booking needs its own copy of the Space, day and hours, because it can still be Confirmed after its Slot was freed.
+Stage 4 needs migration 0007 in the same way. Done on the preview database 2026-12-28; the live one is still to do. How it works:
+- A Hold that ran out is marked `freed`, not deleted. Its Slot keeps its Space, day and hours, so it can still be Confirmed. The constraints can't look at the clock, so every transaction that takes time frees the lapsed Holds first.
+- When a customer changes a Basket they already sent, the new Booking replaces the old one, which is Cancelled. This also works after its Hold ran out. Once any of it is Confirmed, the Basket can't change it.
+- The Basket asks the server how its Hold stands (`/api/holds`), because the owner may have Confirmed or Cancelled it. The Booking reference is the proof; the answer has no name or number.
+- Moving a Booking's Slot keeps its Space and length, because the price was agreed for those. Confirm takes all Slots of a Booking or none.
+- A phone booking with a price also becomes a Booking, so the job can earn Points. Without a price it only keeps the time.
+- With a Confirmed Slot, the 60 days start after the session.
 - The messages from `saveSlot` name the customer who has the time. They are for the Admin; visitors must never see them.
 - The database doesn't check opening hours or closed days, so a day closed at the same moment as a Hold is taken only shows up in the list on the Opening hours page.
 
-Until stage 4 the Space pages use an "Ask on WhatsApp" button. Testing uses the preview database only. **`dev` must not go to `main` while the prices are placeholders**, and the live site changes only when the owner approves the launch.
+Known limits: phone numbers aren't checked, so someone could hold times under made-up numbers (at most 20 tries an hour from one connection), and each change to a Basket starts a new 24 hours. The owner sees every Hold and can Cancel it.
+
+Testing uses the preview database only. **`dev` must not go to `main` while the prices are placeholders**, and the live site changes only when the owner approves the launch.

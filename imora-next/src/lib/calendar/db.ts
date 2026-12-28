@@ -1,13 +1,14 @@
 import 'server-only'
 // Reading and changing the Studio calendar. The rules are in rules.ts; that two Slots
-// never clash is up to the database (the constraints in drizzle/0006_calendar.sql).
-import { and, asc, between, eq, gte } from 'drizzle-orm'
-import { db, hasDatabase, isDeadlock, isOverlap } from '../db/client.ts'
+// never clash is up to the database (the constraints in drizzle/0006_calendar.sql, renewed in 0007_booking_slots.sql).
+import { and, asc, between, eq, gt, gte, inArray, isNull, lte, or } from 'drizzle-orm'
+import { db, hasDatabase, isOverlap, retryDeadlock } from '../db/client.ts'
 import * as t from '../db/schema.ts'
-import { formatDay } from '../services/day.ts'
+import { addDays, formatDay, todayInColombo } from '../services/day.ts'
 import type { Day } from '../services/types.ts'
 import { MIN_HOURS } from '../spaces/types.ts'
-import { clashes, fits, GAP_HOURS, hourLabel, isCustomers, slotLabel, timeText, type ClosedDay, type OpeningHours, type Slot, type StudioHours } from './rules.ts'
+import { clashes, fits, GAP_HOURS, hourLabel, isCustomers, slotLabel, timeText, MAX_DAYS_AHEAD, type ClosedDay, type OpeningHours, type Slot, type SlotDetails, type StudioHours } from './rules.ts'
+import type { StudioTimes } from './times.ts'
 
 /** Why nothing was saved, for the form to show; null if it was saved. */
 export type Problem = { error: string } | null
@@ -34,14 +35,36 @@ export async function reopenDay(day: Day): Promise<void> {
   await db().delete(t.closedDays).where(eq(t.closedDays.day, day))
 }
 
-/** Every Slot from one day to another, both included. */
+/** Slots that take time now. A Hold that ran out doesn't, even before anything has freed it. */
+const takesTime = (now = new Date()) => or(inArray(t.slots.state, ['confirmed', 'blocked']), and(eq(t.slots.state, 'held'), gt(t.slots.expiresAt, now)))
+
+/**
+ * Frees the Holds that ran out. The database's constraints can't look at the clock, so
+ * this goes first in every transaction that takes time in the calendar.
+ */
+export const freeLapsedHolds = (now = new Date()) =>
+  db().update(t.slots).set({ state: 'freed' }).where(and(eq(t.slots.state, 'held'), lte(t.slots.expiresAt, now)))
+
+/** Every Slot that takes time, from one day to another, both included. */
 export async function slotsBetween(from: Day, to: Day): Promise<Slot[]> {
-  return db().select().from(t.slots).where(between(t.slots.day, from, to)).orderBy(asc(t.slots.day), asc(t.slots.startHour))
+  return db().select().from(t.slots).where(and(between(t.slots.day, from, to), takesTime())).orderBy(asc(t.slots.day), asc(t.slots.startHour))
+}
+
+/** What visitors need to pick a time, for as far ahead as they can book. `except` leaves out the Slots of these Bookings. */
+export async function studioTimes(now = new Date(), except: number[] = []): Promise<StudioTimes> {
+  const today = todayInColombo(now)
+  const [studio, slots] = await Promise.all([studioHours(), hasDatabase() ? slotsBetween(today, addDays(today, MAX_DAYS_AHEAD)) : []])
+  return {
+    ...studio,
+    // Only the times: no names, numbers or notes.
+    closedDays: studio.closedDays.map(({ day }) => ({ day, note: '' })),
+    taken: slots.filter((s) => !s.bookingId || !except.includes(s.bookingId)).map(({ space, day, startHour, endHour, state }) => ({ space, day, startHour, endHour, state })),
+  }
 }
 
 /** Customers' Slots from today on that no longer fit, after the opening hours changed or a day was closed. */
 export async function slotsThatDontFit(studio: StudioHours, today: Day): Promise<Slot[]> {
-  const ahead = await db().select().from(t.slots).where(gte(t.slots.day, today)).orderBy(asc(t.slots.day), asc(t.slots.startHour))
+  const ahead = await db().select().from(t.slots).where(and(gte(t.slots.day, today), takesTime())).orderBy(asc(t.slots.day), asc(t.slots.startHour))
   return ahead.filter((s) => isCustomers(s) && !fits(s, studio))
 }
 
@@ -50,27 +73,31 @@ export async function getSlot(id: number): Promise<Slot | null> {
   return row ?? null
 }
 
-export async function saveSlot(id: number | null, value: Omit<Slot, 'id'>): Promise<Problem> {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      if (!id) {
-        await db().insert(t.slots).values(value)
-        return null
-      }
-      const rows = await db().update(t.slots).set(value).where(eq(t.slots.id, id)).returning({ id: t.slots.id })
-      return rows.length ? null : { error: 'This was removed in the meantime. Go back and add it again.' }
-    } catch (e) {
-      if (isOverlap(e)) return { error: await whatIsThere(id, value) }
-      // Two clashing Slots sent at the same moment can wait on each other; Postgres then stops one, which tries again.
-      if (!isDeadlock(e) || attempt === 3) throw e
-    }
+/** Adds a Slot, or changes one. Its state stays what it was: only Confirming, Cancelling and time change that. */
+export async function saveSlot(id: number | null, value: SlotDetails): Promise<Problem> {
+  const { space, day, startHour, endHour, state, customerName, phone, note } = value
+  const details = { space, day, startHour, endHour, customerName, phone, note }
+  const save = () =>
+    id
+      ? db().update(t.slots).set(details).where(eq(t.slots.id, id)).returning({ id: t.slots.id })
+      : db().insert(t.slots).values({ ...details, state }).returning({ id: t.slots.id })
+  try {
+    const [, rows] = await retryDeadlock(() => db().batch([freeLapsedHolds(), save()]))
+    return rows.length ? null : { error: 'This was removed in the meantime. Go back and add it again.' }
+  } catch (e) {
+    if (isOverlap(e)) return { error: (await whatIsThere(id, value)) ?? JUST_TAKEN }
+    throw e
   }
 }
 
-async function whatIsThere(id: number | null, value: Omit<Slot, 'id'>): Promise<string> {
-  const sameDay = await db().select().from(t.slots).where(and(eq(t.slots.space, value.space), eq(t.slots.day, value.day))).orderBy(asc(t.slots.startHour))
+/** When whatever was in the way has gone again. */
+export const JUST_TAKEN = 'That time was taken a moment ago. Try again.'
+
+/** What a Slot clashes with, if anything, for the Shop owner. It names customers, so visitors must never see it. */
+export async function whatIsThere(id: number | null, value: SlotDetails): Promise<string | null> {
+  const sameDay = await db().select().from(t.slots).where(and(eq(t.slots.space, value.space), eq(t.slots.day, value.day), takesTime())).orderBy(asc(t.slots.startHour))
   const other = sameDay.find((s) => s.id !== id && clashes(s, value))
-  if (!other) return 'That time was taken a moment ago. Try again.'
+  if (!other) return null
   const taken = `Already taken on ${formatDay(value.day)}: ${slotLabel(other)}, ${timeText(other)}.`
   if (!isCustomers(other) || !isCustomers(value)) return taken
   const { opens, closes } = await studioHours()
@@ -82,6 +109,7 @@ async function whatIsThere(id: number | null, value: Omit<Slot, 'id'>): Promise<
   return `${why}.`
 }
 
+/** For Slots without a Booking; the others are removed from theirs (bookings/slots.ts). */
 export async function removeSlot(id: number): Promise<void> {
-  await db().delete(t.slots).where(eq(t.slots.id, id))
+  await db().delete(t.slots).where(and(eq(t.slots.id, id), isNull(t.slots.bookingId)))
 }

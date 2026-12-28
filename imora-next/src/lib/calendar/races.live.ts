@@ -8,12 +8,12 @@ import { db } from '../db/client.ts'
 import { slots } from '../db/schema.ts'
 import { onlyOnPreview } from '../db/testing.ts'
 import { saveSlot, slotsBetween } from './db.ts'
-import type { Slot } from './rules.ts'
+import type { SlotDetails } from './rules.ts'
 
 onlyOnPreview()
 
 const DAY = '2999-01-01'
-const slot = (startHour: number, endHour: number): Omit<Slot, 'id'> => ({
+const slot = (startHour: number, endHour: number): SlotDetails => ({
   space: 'color-wall', day: DAY, startHour, endHour, state: 'confirmed', customerName: 'live-test', phone: null, note: '',
 })
 const clear = async () => { await db().delete(slots).where(eq(slots.day, DAY)) }

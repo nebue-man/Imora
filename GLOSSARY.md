@@ -40,14 +40,14 @@ _Avoid_: checkout, cart, bill
 
 **Slot** — One **Space**, on one day, from a start time for a number of hours. A Slot belongs to at most one customer.
 
-**Hold** — A **Slot** kept for a customer for 24 hours after they send a **Booking**, while the **Shop owner** agrees it with them. If it isn't Confirmed in that time, the Slot is free again.
+**Hold** — A **Slot** kept for a customer for 24 hours after they send a **Booking**, while the **Shop owner** agrees it with them. If it isn't Confirmed in that time, the Slot is free again ("freed" in the database, which remembers the time so it can still be Confirmed).
 _Avoid_: reservation, pending booking
 
 **Confirmed** — The **Shop owner**'s mark that a **Slot** is agreed, so it no longer runs out like a **Hold**. Not the same as **Job done**, which comes after the session.
 
 **Studio calendar** — Every **Slot** that is held, Confirmed or blocked by the **Shop owner**, together with the opening hours and closed days. It is the only record of when a **Space** is free.
 
-**Booking reference** — A short code such as IM-7K3Q9P at the end of the WhatsApp message, matching the saved **Booking**, so the **Shop owner** can find it in the Admin. Sending an unchanged **Basket** again from the same open page keeps its reference; any change to the items, Prices or **Reward** makes a new one.
+**Booking reference** — A short code such as IM-7K3Q9P at the end of the WhatsApp message, matching the saved **Booking**, so the **Shop owner** can find it in the Admin. Sending an unchanged **Basket** again from the same open page keeps its reference, and one with a **Hold** keeps it after a reload too; any change to the items, Prices or **Reward** makes a new one.
 _Avoid_: order number, ticket
 
 **Job done** — The **Shop owner**'s mark on a **Booking** saying the work was delivered. Only a Job done earns **Points**.

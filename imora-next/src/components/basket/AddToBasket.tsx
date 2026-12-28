@@ -1,10 +1,10 @@
 'use client'
-import type { LineKind } from '@/lib/services/basket'
+import { lineKey } from '@/lib/services/basket'
 import { useBasket } from './BasketProvider'
 import QuantityControl from './QuantityControl'
 
 interface Props {
-  kind: LineKind
+  kind: 'subService' | 'package'
   id: string
   name: string
   repeatable: boolean
@@ -13,7 +13,8 @@ interface Props {
 /** "Add" for a Sub-service or Package; becomes a quantity control or "In basket" once added. */
 export default function AddToBasket({ kind, id, name, repeatable }: Props) {
   const { lines, dispatch, open } = useBasket()
-  const line = lines.find((l) => l.kind === kind && l.id === id)
+  const key = lineKey({ kind, id })
+  const line = lines.find((l) => lineKey(l) === key)
 
   if (!line) {
     return (
@@ -33,8 +34,8 @@ export default function AddToBasket({ kind, id, name, repeatable }: Props) {
       <QuantityControl
         name={name}
         quantity={line.quantity}
-        onChange={(quantity) => dispatch({ type: 'setQuantity', kind, id, quantity })}
-        onRemove={() => dispatch({ type: 'remove', kind, id })}
+        onChange={(quantity) => dispatch({ type: 'setQuantity', key, quantity })}
+        onRemove={() => dispatch({ type: 'remove', key })}
       />
     )
   }

@@ -38,7 +38,7 @@ export default async function CalendarAdminPage({ searchParams }: { searchParams
         </div>
         {NOTES[note] && <p className="ad-note" role="status">{NOTES[note]}</p>}
         <p className="ad-hint">
-          Add every phone booking, repair and shoot of your own here. This calendar is the only record of when a Space is free.
+          Bookings from the site show here by themselves. Add every phone booking, repair and shoot of your own: this calendar is the only record of when a Space is free.
         </p>
 
         <form className="ad-search" action="/admin/calendar">
@@ -98,6 +98,7 @@ export default async function CalendarAdminPage({ searchParams }: { searchParams
                       <Link href={`/admin/calendar/slots/${slot.id}`}>
                         <strong>{slotLabel(slot)}</strong>
                         <span>{timeText(slot)}</span>
+                        {slot.state === 'held' && <small>Held</small>}
                       </Link>
                     </td>
                   )

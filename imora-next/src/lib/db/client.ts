@@ -20,7 +20,19 @@ export const isStillUsed = (e: unknown) => ['23503', '23001'].includes(errorCode
 /** True when Postgres refuses a Slot because the time is taken (an exclusion constraint). */
 export const isOverlap = (e: unknown) => errorCode(e) === '23P01'
 
-export const isDeadlock = (e: unknown) => errorCode(e) === '40P01'
+/** True for the guard in bookings/slots.ts that stops a transaction by dividing by zero. */
+export const isStoppedByGuard = (e: unknown) => errorCode(e) === '22012'
+
+/** Two clashing Slots saved at the same moment can wait on each other; Postgres then stops one, which this tries again. */
+export async function retryDeadlock<T>(run: () => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await run()
+    } catch (e) {
+      if (errorCode(e) !== '40P01' || attempt === 3) throw e
+    }
+  }
+}
 
 /** For text a person typed that goes into a LIKE pattern. */
 export const escapeLike = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`)

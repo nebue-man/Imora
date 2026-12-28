@@ -1,16 +1,45 @@
-// The Basket: what a visitor has picked across Service pages, before sending
-// it as one Booking over WhatsApp. See docs/service-pages-plan.md.
+// The Basket: what a visitor has picked across Service and Space pages, before sending
+// it as one Booking over WhatsApp. See docs/service-pages-plan.md and studio-spaces-plan.md.
+import { whenText, type SlotTime } from '../calendar/rules.ts'
 import { rewardLabel, totalAfter, type PickedReward } from '../rewards/rules.ts'
-import { formatLKR, isActive, priceFor } from './pricing.ts'
-import type { Catalog, Day, Discount } from './types.ts'
+import { isDay } from './day.ts'
+import { formatLKR, isActive, priceFor, type PriceResult } from './pricing.ts'
+import type { Catalog, Day, Discount, Priceable } from './types.ts'
 
-export type LineKind = 'subService' | 'package'
+export type LineKind = Priceable['kind']
+
+/** When a Space is hired, on its Basket line. */
+export type LineTime = Pick<SlotTime, 'day' | 'startHour' | 'endHour'>
 
 /** What the browser stores: references only, never prices. */
 export interface BasketLine {
   kind: LineKind
+  /** For a Space by the hour, the Space's own slug. */
   id: string
   quantity: number
+  /** Only for a Space, by the hour or as a Studio package: each time is its own line. */
+  time?: LineTime
+}
+
+/** Tells the lines of a Basket apart. */
+export const lineKey = ({ kind, id, time }: Pick<BasketLine, 'kind' | 'id' | 'time'>) => [kind, id, ...(time ? [time.day, time.startHour] : [])].join(':')
+
+const isHour = (h: unknown) => Number.isInteger(h) && (h as number) >= 0 && (h as number) <= 24
+
+function asTime(input: unknown): LineTime | null {
+  const { day, startHour, endHour } = (input ?? {}) as LineTime
+  if (typeof day !== 'string' || !isDay(day) || !isHour(startHour) || !isHour(endHour) || endHour <= startHour) return null
+  return { day, startHour, endHour }
+}
+
+/** A line from the browser's storage or a request, or null if it isn't one. The quantity is for the caller to check. */
+export function asLine(input: unknown): BasketLine | null {
+  if (!input || typeof input !== 'object') return null
+  const { kind, id, quantity, time } = input as BasketLine
+  if (typeof id !== 'string' || typeof quantity !== 'number') return null
+  if (kind === 'subService' || kind === 'package') return { kind, id, quantity }
+  const when = asTime(time)
+  return (kind === 'spaceHour' || kind === 'studioPackage') && when ? { kind, id, quantity: 1, time: when } : null
 }
 
 /** The most of one item in a Basket. The server refuses more, so the browser stops here too. */
@@ -35,23 +64,21 @@ export interface BasketState {
 }
 
 export type BasketAction =
-  | { type: 'add'; kind: LineKind; id: string; repeatable: boolean }
-  | { type: 'setQuantity'; kind: LineKind; id: string; quantity: number }
-  | { type: 'remove'; kind: LineKind; id: string }
+  | { type: 'add'; kind: LineKind; id: string; repeatable: boolean; time?: LineTime }
+  | { type: 'setQuantity'; key: string; quantity: number }
+  | { type: 'setTime'; key: string; time: LineTime }
+  | { type: 'remove'; key: string }
   | { type: 'clear' }
   /** Swap in a whole list, e.g. loaded from storage or pruned after a price refresh. */
   | { type: 'replace'; lines: BasketLine[] }
 
-const same = (l: BasketLine, kind: LineKind, id: string) => l.kind === kind && l.id === id
-
 export function basketReducer(state: BasketState, action: BasketAction): BasketState {
   switch (action.type) {
     case 'add': {
-      const existing = state.lines.find((l) => same(l, action.kind, action.id))
-      if (!existing) {
-        return { lines: [...state.lines, { kind: action.kind, id: action.id, quantity: 1 }] }
-      }
-      if (!action.repeatable || action.kind === 'package') return state
+      const { kind, id, time } = action
+      const existing = state.lines.find((l) => lineKey(l) === lineKey(action))
+      if (!existing) return { lines: [...state.lines, { kind, id, quantity: 1, ...(time && { time }) }] }
+      if (!action.repeatable || kind !== 'subService') return state
       return {
         lines: state.lines.map((l) => (l === existing ? { ...l, quantity: clampQuantity(l.quantity + 1) } : l)),
       }
@@ -59,11 +86,13 @@ export function basketReducer(state: BasketState, action: BasketAction): BasketS
     case 'setQuantity': {
       const quantity = clampQuantity(action.quantity)
       return {
-        lines: state.lines.map((l) => (same(l, action.kind, action.id) ? { ...l, quantity } : l)),
+        lines: state.lines.map((l) => (lineKey(l) === action.key ? { ...l, quantity } : l)),
       }
     }
+    case 'setTime':
+      return { lines: state.lines.map((l) => (lineKey(l) === action.key ? { ...l, time: action.time } : l)) }
     case 'remove':
-      return { lines: state.lines.filter((l) => !same(l, action.kind, action.id)) }
+      return { lines: state.lines.filter((l) => lineKey(l) !== action.key) }
     case 'clear':
       return { lines: [] }
     case 'replace':
@@ -72,9 +101,12 @@ export function basketReducer(state: BasketState, action: BasketAction): BasketS
 }
 
 export interface ResolvedLine extends BasketLine {
+  key: string
   /** Display name, e.g. "Extra hour of coverage" or "Signature Wedding package". */
   name: string
   repeatable: boolean
+  /** The Space and time to keep, for a line that hires one. */
+  slot: SlotTime | null
   lineOriginal: number
   lineFinal: number
   discount: Discount | null
@@ -91,7 +123,8 @@ export interface ResolvedBasket {
 
 /**
  * Prices saved Basket lines at today's prices and Discounts. Lines for hidden
- * or deleted items are dropped and counted; one-off items are kept at 1.
+ * or deleted items, and for days gone by, are dropped and counted; one-off items
+ * are kept at 1. Whether a Space is still free then is up to the calendar.
  */
 export function resolveBasket(lines: BasketLine[], catalog: Catalog, today: Day): ResolvedBasket {
   const discounts = catalog.discounts.filter((d) => isActive(d, today))
@@ -100,8 +133,10 @@ export function resolveBasket(lines: BasketLine[], catalog: Catalog, today: Day)
 
   for (const line of lines) {
     let name: string
-    let repeatable: boolean
-    let unit
+    let repeatable = false
+    let unit: PriceResult
+    let hours = 1
+    let slot: SlotTime | null = null
 
     if (line.kind === 'subService') {
       const s = catalog.subServices.find((x) => x.id === line.id && x.visible)
@@ -109,20 +144,35 @@ export function resolveBasket(lines: BasketLine[], catalog: Catalog, today: Day)
       name = s.name
       repeatable = s.repeatable
       unit = priceFor({ kind: 'subService', ...s }, discounts, today)
-    } else {
+    } else if (line.kind === 'package') {
       const p = catalog.packages.find((x) => x.id === line.id && x.visible)
       if (!p) { dropped++; continue }
       const service = catalog.services.find((x) => x.slug === p.service)
       name = `${p.name} ${service?.name ?? ''} package`.replace(/\s+/g, ' ')
-      repeatable = false
       unit = priceFor({ kind: 'package', ...p }, discounts, today)
+    } else {
+      const { time } = line
+      const pkg = line.kind === 'studioPackage' ? catalog.studioPackages.find((x) => x.id === line.id && x.visible) : null
+      const space = catalog.spaces.find((x) => x.slug === (pkg?.space ?? line.id))
+      const length = time ? time.endHour - time.startHour : 0
+      // A Studio package whose hours the owner has changed is not the one that was picked.
+      if (!time || time.day < today || !space || (line.kind === 'studioPackage' && pkg?.hours !== length)) { dropped++; continue }
+      slot = { space: space.slug, ...time }
+      if (pkg) {
+        name = `${space.name}, ${pkg.name} package`
+        unit = priceFor({ kind: 'studioPackage', ...pkg }, discounts, today)
+      } else {
+        name = `${space.name}, ${length} hours`
+        unit = priceFor({ kind: 'spaceHour', space: space.slug, price: space.hourlyPrice }, discounts, today)
+        hours = length
+      }
     }
 
     const quantity = repeatable ? clampQuantity(line.quantity) : 1
     items.push({
-      kind: line.kind, id: line.id, quantity, name, repeatable,
-      lineOriginal: unit.original * quantity,
-      lineFinal: unit.final * quantity,
+      kind: line.kind, id: line.id, quantity, ...(line.time && { time: line.time }), key: lineKey(line), name, repeatable, slot,
+      lineOriginal: unit.original * quantity * hours,
+      lineFinal: unit.final * quantity * hours,
       discount: unit.discount,
     })
   }
@@ -131,7 +181,7 @@ export function resolveBasket(lines: BasketLine[], catalog: Catalog, today: Day)
     items,
     total: items.reduce((sum, i) => sum + i.lineFinal, 0),
     dropped,
-    lines: items.map(({ kind, id, quantity }) => ({ kind, id, quantity })),
+    lines: items.map(({ kind, id, quantity, time }) => ({ kind, id, quantity, ...(time && { time }) })),
   }
 }
 
@@ -147,11 +197,13 @@ export function discountLabel(d: Discount): string {
 export function bookingMessage(basket: ResolvedBasket, ref?: string, reward?: PickedReward | null): string {
   const rows = basket.items.map((i) => {
     const qty = i.quantity > 1 ? ` ×${i.quantity}` : ''
-    const base = `• ${i.name}${qty} — ${formatLKR(i.lineOriginal)}`
+    const base = `• ${i.name}${qty}${i.slot ? `, ${whenText(i.slot)}` : ''} — ${formatLKR(i.lineOriginal)}`
     return i.discount ? `${base} (${discountLabel(i.discount)}: ${formatLKR(i.lineFinal)})` : base
   })
   if (reward) rows.push(`Reward (${rewardLabel(reward)}): −${formatLKR(reward.off)}`)
-  const lines = ["Hi Imora, I'd like to book:", ...rows, `Total: ${formatLKR(totalAfter(basket.total, reward))}`, 'Preferred date: ___']
+  const lines = ["Hi Imora, I'd like to book:", ...rows, `Total: ${formatLKR(totalAfter(basket.total, reward))}`]
+  // A Space already has its time.
+  if (basket.items.some((i) => !i.slot)) lines.push('Preferred date: ___')
   if (ref) lines.push(`Booking ref: ${ref}`)
   return lines.join('\n')
 }

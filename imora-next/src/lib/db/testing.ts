@@ -68,6 +68,7 @@ export async function timePasses(interval: string): Promise<void> {
     [interval],
   )
   await throwaway().query('update points_entries set created_at = created_at - $1::interval', [interval])
+  await throwaway().query('update slots set expires_at = expires_at - $1::interval', [interval])
 }
 
 export async function addMember(id: string, phone: string) {

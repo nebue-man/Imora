@@ -1,7 +1,7 @@
 // Database tables (Neon Postgres via Drizzle). Mirrors src/lib/services/types.ts.
 // Relative imports with .ts so the setup scripts can run under plain Node.
 import { sql } from 'drizzle-orm'
-import { bigint, boolean, check, date, index, integer, jsonb, pgTable, primaryKey, serial, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
+import { type AnyPgColumn, bigint, boolean, check, date, index, integer, jsonb, pgTable, primaryKey, serial, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
 import type { BookingItem } from '../bookings/record.ts'
 import type { BookingSource, BookingState } from '../bookings/rules.ts'
 import type { SlotState } from '../calendar/rules.ts'
@@ -95,7 +95,8 @@ export const closedDays = pgTable('closed_days', {
 /**
  * Taken time in a Space. Two constraints, written by hand in drizzle/0006_calendar.sql
  * because Drizzle can't express them, stop two Slots from overlapping and keep the gap
- * between customers. Every state except 'blocked' counts as a customer's.
+ * between customers (as they are since 0007_booking_slots.sql). A 'freed' Slot takes no time;
+ * every other state except 'blocked' counts as a customer's.
  */
 export const slots = pgTable(
   'slots',
@@ -110,8 +111,18 @@ export const slots = pgTable(
     customerName: text('customer_name').notNull().default(''),
     phone: text('phone'),
     note: text('note').notNull().default(''),
+    /** The Booking it belongs to; none for blocked time, or a phone booking added without a price. */
+    bookingId: integer('booking_id').references((): AnyPgColumn => bookings.id, { onDelete: 'cascade' }),
+    /** Which of that Booking's items it is (BookingItem.slotNo). */
+    slotNo: integer('slot_no'),
+    /** When a Hold runs out. */
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
   },
-  (t) => [check('slots_hours', sql`${t.startHour} >= 0 and ${t.endHour} > ${t.startHour} and ${t.endHour} <= 24`)],
+  (t) => [
+    check('slots_hours', sql`${t.startHour} >= 0 and ${t.endHour} > ${t.startHour} and ${t.endHour} <= 24`),
+    index('slots_booking').on(t.bookingId),
+    index('slots_day').on(t.day),
+  ],
 )
 
 export const discounts = pgTable('discounts', {

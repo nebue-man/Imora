@@ -5,6 +5,7 @@
 // The Reward a Member picks is saved on the Booking itself. While that Booking is
 // Requested its Points are held; Job done spends them; Cancelled (by the owner or
 // the 60-day rule) frees them with no further step.
+import type { Contact } from '../bookings/validate.ts'
 import type { BookingFacts } from '../bookings/rules.ts'
 
 /** A level the Shop owner sets in /admin, e.g. 10 Points = 15% off, up to LKR 25,000. */
@@ -65,5 +66,7 @@ export function rewardProgress(levels: RewardLevel[], available: number) {
   }
 }
 
-/** What GET /api/rewards tells the Basket. */
+/** What GET /api/rewards tells the Basket. Holds are for the Member's own name and number. */
+export type MemberSummary = MemberPoints & { contact?: Contact }
+
 export type MemberPoints = { signedIn: false } | { signedIn: true; available: number; held: number; levels: RewardLevel[] }

@@ -2,16 +2,23 @@ import 'server-only'
 // Reading and changing Bookings. The rules themselves are in rules.ts; this file only
 // applies them to the database. Their Points are in points/ledger.ts.
 import { and, desc, eq, ilike, isNotNull, isNull, or, sql } from 'drizzle-orm'
-import { db, escapeLike } from '../db/client.ts'
+import { db, escapeLike, retryDeadlock } from '../db/client.ts'
 import * as t from '../db/schema.ts'
 import { normalizePhone } from '../members/phone.ts'
 import { finishWithPoints, pointsForJob, withoutReward } from '../points/ledger.ts'
 import { pointsText } from '../rewards/rules.ts'
 import { newBookingRef, type BookingItem } from './record.ts'
-import { AUTO_CLOSE_DAYS, cancelBooking, markJobDone, type BookingSource, type BookingState, type ChangeResult } from './rules.ts'
-import { closeStaleBookings } from './stale.ts'
+import { AUTO_CLOSE_DAYS, cancelBooking, CHANGED, markJobDone, type BookingSource, type BookingState, type ChangeResult } from './rules.ts'
+import { makeWay, slotsOfBookings } from './slots.ts'
+import { closeStaleBookings, freeSlotsOfCancelled } from './stale.ts'
 
 export type Booking = typeof t.bookings.$inferSelect
+
+/** Adds each Booking's own Slots. */
+async function withSlots<T>(rows: T[], idOf: (row: T) => number) {
+  const slots = await slotsOfBookings(rows.map(idOf))
+  return rows.map((row) => ({ ...row, slots: slots.filter((s) => s.bookingId === idOf(row)) }))
+}
 
 type NewBooking = {
   source: BookingSource
@@ -21,6 +28,8 @@ type NewBooking = {
   customerName?: string
   items: BookingItem[]
   total: number
+  /** What the same Basket was sent as before it was changed, with its own `ref` (slots.ts). */
+  replaces?: string[]
 }
 
 /**
@@ -28,14 +37,17 @@ type NewBooking = {
  * the WhatsApp message); sending the same one twice keeps the first. A
  * hand-added Booking gets a new reference here.
  */
-export async function createBooking(b: NewBooking): Promise<{ id: number; ref: string } | null> {
+export async function createBooking({ replaces = [], ...b }: NewBooking): Promise<{ id: number; ref: string } | null> {
   for (let attempt = 0; attempt < 3; attempt++) {
     const ref = b.ref ?? newBookingRef()
-    const [row] = await db()
-      .insert(t.bookings)
-      .values({ ...b, ref, customerName: b.customerName ?? '' })
-      .onConflictDoNothing({ target: t.bookings.ref })
-      .returning({ id: t.bookings.id, ref: t.bookings.ref })
+    const [, , , [row]] = await retryDeadlock(() => db().batch([
+      ...makeWay(replaces, new Date()),
+      db()
+        .insert(t.bookings)
+        .values({ ...b, ref, customerName: b.customerName ?? '' })
+        .onConflictDoNothing({ target: t.bookings.ref })
+        .returning({ id: t.bookings.id, ref: t.bookings.ref }),
+    ]))
     if (row || b.ref) return row ?? null
   }
   throw new Error('Could not find a free Booking reference.')
@@ -67,25 +79,28 @@ export async function listBookings(state: BookingState | 'all', q = '') {
       ),
     )
   }
-  return db()
+  const rows = await db()
     .select(bookingWithMember)
     .from(t.bookings)
     .leftJoin(t.members, eq(t.bookings.memberId, t.members.id))
     .where(and(...filters))
     .orderBy(desc(t.bookings.createdAt), desc(t.bookings.id))
     .limit(200)
+  return withSlots(rows, (r) => r.booking.id)
 }
 
 export async function getBooking(id: number) {
   await closeStaleBookings()
   const [row] = await db().select(bookingWithMember).from(t.bookings).leftJoin(t.members, eq(t.bookings.memberId, t.members.id)).where(eq(t.bookings.id, id))
   if (!row) return null
-  return { ...row, pointsEarned: await pointsForJob(id) }
+  const [pointsEarned, slots] = await Promise.all([pointsForJob(id), slotsOfBookings([id])])
+  return { ...row, pointsEarned, slots }
 }
 
 export async function bookingsForMember(memberId: string) {
   await closeStaleBookings()
-  return db().select().from(t.bookings).where(eq(t.bookings.memberId, memberId)).orderBy(desc(t.bookings.createdAt), desc(t.bookings.id))
+  const rows = await db().select().from(t.bookings).where(eq(t.bookings.memberId, memberId)).orderBy(desc(t.bookings.createdAt), desc(t.bookings.id))
+  return withSlots(rows, (b) => b.id)
 }
 
 /** Job done. The state change and the Points are one transaction (finishWithPoints). */
@@ -106,7 +121,7 @@ export async function markBookingDone(id: number, pointsInput: string, senderCon
       .where(and(eq(t.bookings.id, id), eq(t.bookings.state, 'requested'), sameMember, sameReward))
       .returning({ memberId: t.bookings.memberId }),
   )
-  if (updated.length === 0) return { ok: false, error: 'Someone changed this Booking a moment ago. Reload the page.' }
+  if (updated.length === 0) return CHANGED
   const memberId = updated[0].memberId
   if (!memberId) return { ok: true, message: 'Marked Job done. No Member is attached, so no Points were given.' }
   return { ok: true, message: `Marked Job done. ${pointsText(decision.points)} added${b.reward ? `, ${pointsText(b.reward.points)} spent on the Reward` : ''}.` }
@@ -118,12 +133,15 @@ export async function cancelBookingById(id: number): Promise<ChangeResult> {
   const decision = cancelBooking(b)
   if (!decision.ok) return decision
   const now = new Date()
-  const [row] = await db()
-    .update(t.bookings)
-    .set({ state: 'cancelled', cancelledAt: now, updatedAt: now })
-    .where(and(eq(t.bookings.id, id), eq(t.bookings.state, 'requested')))
-    .returning({ id: t.bookings.id })
-  return row ? { ok: true, message: 'Cancelled.' } : { ok: false, error: 'Someone changed this Booking a moment ago. Reload the page.' }
+  const [[row]] = await retryDeadlock(() => db().batch([
+    db()
+      .update(t.bookings)
+      .set({ state: 'cancelled', cancelledAt: now, updatedAt: now })
+      .where(and(eq(t.bookings.id, id), eq(t.bookings.state, 'requested')))
+      .returning({ id: t.bookings.id }),
+    freeSlotsOfCancelled(),
+  ]))
+  return row ? { ok: true, message: 'Cancelled.' } : CHANGED
 }
 
 /**

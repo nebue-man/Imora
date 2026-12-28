@@ -1,9 +1,11 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { requireAdmin } from '@/lib/admin/session'
-import { attachAction, cancelAction, detachAction, keepOpenAction, markDoneAction, removeRewardAction, addRewardAction } from '@/lib/bookings/actions'
+import { attachAction, cancelAction, confirmAction, detachAction, keepOpenAction, markDoneAction, removeRewardAction, addRewardAction } from '@/lib/bookings/actions'
 import { getBooking } from '@/lib/bookings/db'
-import { AUTO_CLOSE_DAYS, closesOn, POINTS_PER_JOB, SOURCE_LABEL, STATE_LABEL } from '@/lib/bookings/rules'
+import { AUTO_CLOSE_DAYS, closesOn, POINTS_PER_JOB, SLOTS_LABEL, slotStatus, slotsStatus, SOURCE_LABEL, STATE_LABEL } from '@/lib/bookings/rules'
+import { removeFromBookingAction } from '@/lib/calendar/actions'
+import { whenText } from '@/lib/calendar/rules'
 import { findMembers } from '@/lib/members/db'
 import { displayPhone } from '@/lib/members/phone'
 import { pointsOf } from '@/lib/points/ledger'
@@ -30,7 +32,11 @@ export default async function BookingAdminPage({
   const { note, saved, find } = await searchParams
   const row = await getBooking(id)
   if (!row) notFound()
-  const { booking: b, member, pointsEarned } = row
+  const { booking: b, member, pointsEarned, slots } = row
+  const now = new Date()
+  const standingOfSlots = slotsStatus(b.state, slots, now)
+  const itemOf = (slotNo: number | null) => b.items.find((i) => i.slotNo === slotNo)?.name
+  const lastSession = slots.filter((s) => s.state === 'confirmed').at(-1)?.day
   // Members to attach: whatever the owner searched for, else whoever has this Booking's number.
   const lookFor = find ?? (member ? '' : b.phone ?? '')
   const candidates = !member && lookFor ? await findMembers(lookFor, 10) : []
@@ -70,6 +76,47 @@ export default async function BookingAdminPage({
           {b.reward && <li><span>Reward: {rewardLabel(b.reward)}</span><span>−{formatLKR(b.reward.off)}</span></li>}
           <li className="ad-lines-total"><span>Total</span><span>{formatLKR(b.total)}</span></li>
         </ul>
+
+        {slots.length > 0 && (
+          <section className="ad-section" aria-labelledby="h-time">
+            <h2 id="h-time">Studio time{standingOfSlots && <em className={`ad-badge ad-slots-${standingOfSlots}`}>{SLOTS_LABEL[standingOfSlots]}</em>}</h2>
+            <ul className="ad-list">
+              {slots.map((s) => (
+                <li key={s.id}>
+                  <span className="ad-item">
+                    <strong>{whenText(s)}</strong>
+                    <span>
+                      {itemOf(s.slotNo)}
+                      {b.state === 'requested' && {
+                        confirmed: ' · Confirmed',
+                        held: ` · held until ${s.expiresAt && when.format(s.expiresAt)}`,
+                        ranOut: ' · Hold ran out, so others can book it',
+                      }[slotStatus(s, now)]}
+                    </span>
+                  </span>
+                  {b.state === 'requested' && (
+                    <span className="ad-row">
+                      <Link href={`/admin/calendar/slots/${s.id}`} className="ad-btn">Move</Link>
+                      {b.items.length > 1 && (
+                        <ActionForm action={removeFromBookingAction.bind(null, s.id, b.id)} submitLabel="Remove" inline danger confirm={`Remove ${itemOf(s.slotNo)}, ${whenText(s)} from this Booking? The time becomes free and the total goes down.`} />
+                      )}
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+            {standingOfSlots && standingOfSlots !== 'confirmed' && (
+              <>
+                <p className="ad-hint">
+                  {standingOfSlots === 'held'
+                    ? 'Confirm once you’ve agreed it on WhatsApp. If you don’t, the time becomes free when the Hold ends.'
+                    : 'You can still Confirm it if nobody else has taken the time.'}
+                </p>
+                <ActionForm action={confirmAction.bind(null, b.id)} submitLabel={slots.length > 1 ? 'Confirm these times' : 'Confirm this time'} inline />
+              </>
+            )}
+          </section>
+        )}
 
         <section className="ad-section" aria-labelledby="h-member">
           <h2 id="h-member">Member</h2>
@@ -167,14 +214,14 @@ export default async function BookingAdminPage({
             <section className="ad-section" aria-labelledby="h-open">
               <h2 id="h-open">Keep open</h2>
               <p className="ad-hint">
-                With no activity, this Booking closes itself on {day.format(closesOn(b.updatedAt))}.
+                With no activity, this Booking closes itself on {day.format(closesOn(b.updatedAt, lastSession))}.
                 For work booked further ahead, press this to count today as activity.
               </p>
               <ActionForm action={keepOpenAction.bind(null, b.id)} submitLabel={`Keep open another ${AUTO_CLOSE_DAYS} days`} inline />
             </section>
             <section className="ad-section" aria-labelledby="h-cancel">
               <h2 id="h-cancel">Cancel</h2>
-              <ActionForm action={cancelAction.bind(null, b.id)} submitLabel="Cancel this Booking" inline danger confirm="Cancel this Booking? This can’t be undone." />
+              <ActionForm action={cancelAction.bind(null, b.id)} submitLabel="Cancel this Booking" inline danger confirm={`Cancel this Booking? ${slots.length ? 'Its studio time becomes free. ' : ''}This can’t be undone.`} />
             </section>
           </>
         )}

@@ -9,6 +9,7 @@ import { getMember } from '@/lib/members/db'
 import { applyRewardToBooking, removeReward } from '@/lib/points/ledger'
 import { attachMember, cancelBookingById, createBooking, detachMember, keepOpen, markBookingDone } from './db'
 import type { ChangeResult } from './rules'
+import { confirmBooking } from './slots'
 import { parseHandBooking } from './validate'
 
 const field = (fd: FormData) => (name: string) => {
@@ -42,6 +43,11 @@ export async function addBookingByHand(_prev: FormState, fd: FormData): Promise<
 export async function markDoneAction(id: number, _prev: FormState, fd: FormData): Promise<FormState> {
   await requireAdmin()
   return afterChange(id, await markBookingDone(id, field(fd)('points'), field(fd)('senderConfirmed') === 'on'))
+}
+
+export async function confirmAction(id: number, _prev: FormState, _fd: FormData): Promise<FormState> {
+  await requireAdmin()
+  return afterChange(id, await confirmBooking(id))
 }
 
 export async function cancelAction(id: number, _prev: FormState, _fd: FormData): Promise<FormState> {

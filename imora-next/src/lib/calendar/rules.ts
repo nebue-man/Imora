@@ -8,11 +8,17 @@ import { isSpaceSlug, MIN_HOURS, type SpaceSlug } from '../spaces/types.ts'
 
 export type Parsed<T> = { ok: true; value: T } | { ok: false; errors: Record<string, string> }
 
-/** Confirmed belongs to a customer; blocked is time the Shop owner keeps, such as maintenance. */
-export const SLOT_STATES = ['confirmed', 'blocked'] as const
-export type SlotState = (typeof SLOT_STATES)[number]
+/**
+ * Held and confirmed belong to a customer; blocked is time the Shop owner keeps, such as
+ * maintenance. Freed takes no time: its Hold ran out or its Booking was Cancelled, and it
+ * stays on record so a Requested Booking can still be Confirmed.
+ */
+export type SlotState = 'held' | 'confirmed' | 'blocked' | 'freed'
 
-/** Every state except blocked is a customer's, as in the database's own constraint. */
+/** What the Shop owner can add by hand. */
+const OWNER_STATES: SlotState[] = ['confirmed', 'blocked']
+
+/** Every state except blocked is a customer's. (The database's own constraints leave out freed Slots, which take no time.) */
 export const isCustomers = (s: { state: SlotState }) => s.state !== 'blocked'
 
 /** Between customers there are 30 minutes, and hires start on the hour, so the next one starts an hour later. */
@@ -26,14 +32,23 @@ export interface SlotTime {
   endHour: number
 }
 
-export interface Slot extends SlotTime {
-  id: number
+/** What the Shop owner can type or pick. */
+export interface SlotDetails extends SlotTime {
   state: SlotState
   /** Empty for blocked time. */
   customerName: string
   /** Digits with country code (members/phone.ts). */
   phone: string | null
   note: string
+}
+
+export interface Slot extends SlotDetails {
+  id: number
+  /** The Booking it belongs to, and which of its items it is. */
+  bookingId: number | null
+  slotNo: number | null
+  /** When a Hold runs out. */
+  expiresAt: Date | null
 }
 
 export interface OpeningHours {
@@ -66,6 +81,9 @@ export function hourLabel(hour: number): string {
 
 export const timeText = (t: Pick<SlotTime, 'startHour' | 'endHour'>) => `${hourLabel(t.startHour)} to ${hourLabel(t.endHour)}`
 
+/** "20 Mar 2027, 10 am to 12 noon". */
+export const whenText = (t: Pick<SlotTime, 'day' | 'startHour' | 'endHour'>) => `${formatDay(t.day)}, ${timeText(t)}`
+
 /** What to call a Slot in the Admin. */
 export const slotLabel = (s: Pick<Slot, 'state' | 'customerName' | 'note'>) => (isCustomers(s) ? s.customerName : s.note || 'Blocked')
 
@@ -94,6 +112,17 @@ export function openingText(studio: StudioHours, today: Day): string {
 export function weekOf(day: Day): Day[] {
   const sinceMonday = (utcDate(day).getUTCDay() + 6) % 7
   return Array.from({ length: 7 }, (_, i) => addDays(day, i - sinceMonday))
+}
+
+/**
+ * What the Shop owner typed to move a Booking's Slot: its Space, length and customer stay as they are.
+ */
+export function parseMove(input: Input, slot: Slot, studio: StudioHours, today: Day): Parsed<{ day: Day; startHour: number; note: string }> {
+  const endHour = String(hour(input.startHour) + slot.endHour - slot.startHour)
+  const parsed = parseSlot({ ...input, space: slot.space, endHour, state: 'confirmed', customerName: slot.customerName || 'Customer' }, studio, today, slot)
+  if (parsed.ok) return { ok: true, value: { day: parsed.value.day, startHour: parsed.value.startHour, note: parsed.value.note } }
+  const { endHour: tooLate, ...errors } = parsed.errors
+  return { ok: false, errors: { ...(tooLate && { startHour: tooLate }), ...errors } }
 }
 
 /** Whether two Slots can't both be in the calendar. */
@@ -145,7 +174,7 @@ export function parseClosedDay(input: Input, today: Day): Parsed<ClosedDay> {
  * for visitors, not for the owner. `current` is the Slot's time before the change: if
  * the time stays the same it isn't checked again, so an old Slot's note can be edited.
  */
-export function parseSlot(input: Input, studio: StudioHours, today: Day, current?: SlotTime): Parsed<Omit<Slot, 'id'>> {
+export function parseSlot(input: Input, studio: StudioHours, today: Day, current?: SlotTime): Parsed<SlotDetails> {
   const errors: Record<string, string> = {}
   const space = str(input.space)
   const day = str(input.day)
@@ -158,7 +187,7 @@ export function parseSlot(input: Input, studio: StudioHours, today: Day, current
   const note = str(input.note)
   const blocked = state === 'blocked'
 
-  if (!SLOT_STATES.includes(state)) errors.state = 'Choose a phone booking or blocked time.'
+  if (!OWNER_STATES.includes(state)) errors.state = 'Choose a phone booking or blocked time.'
   if (!isSpaceSlug(space)) errors.space = 'Choose one of the four Spaces.'
   if (note.length > 200) errors.note = 'Keep it under 200 characters.'
   if (!blocked) {

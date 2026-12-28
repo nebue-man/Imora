@@ -1,4 +1,5 @@
-import { discountLabel, MAX_QUANTITY, resolveBasket, type BasketLine } from '../services/basket.ts'
+import type { SlotTime } from '../calendar/rules.ts'
+import { asLine, discountLabel, MAX_QUANTITY, resolveBasket, type BasketLine } from '../services/basket.ts'
 import type { Catalog, Day } from '../services/types.ts'
 
 // Turning a Basket into a Booking record. Used by the browser (the reference)
@@ -28,9 +29,19 @@ export interface BookingItem {
   final: number
   /** The Discount as visitors saw it, e.g. "Early-bird −10%", or null. */
   discount: string | null
+  /** For a Space: which of the Booking's Slots this is. Its time is there, because the owner can move it. */
+  slotNo?: number
 }
 
-export type BookingFromBasket = { ok: true; items: BookingItem[]; total: number } | { ok: false; error: string }
+/** A Slot to keep for a Booking. */
+export interface BookingSlot extends SlotTime {
+  slotNo: number
+}
+
+export type BookingFromBasket =
+  /** `keys` are the Basket lines the Slots come from, in the same order. */
+  | { ok: true; items: BookingItem[]; total: number; slots: BookingSlot[]; keys: string[] }
+  | { ok: false; error: string }
 
 /** More lines than any real Basket holds: refuse rather than price a flood. */
 export const MAX_LINES = 50
@@ -41,10 +52,9 @@ function asLines(input: unknown): BasketLine[] | null {
   if (!Array.isArray(input) || input.length > MAX_LINES) return null
   const lines: BasketLine[] = []
   for (const l of input) {
-    if (!l || typeof l !== 'object') return null
-    const { kind, id, quantity } = l as Record<string, unknown>
-    if ((kind !== 'subService' && kind !== 'package') || typeof id !== 'string' || !isQuantity(quantity)) return null
-    lines.push({ kind, id, quantity })
+    const line = asLine(l)
+    if (!line || !isQuantity(line.quantity)) return null
+    lines.push(line)
   }
   return lines
 }
@@ -59,14 +69,18 @@ export function bookingFromBasket(input: unknown, catalog: Catalog, today: Day):
   if (!lines) return { ok: false, error: 'That isn’t a Basket.' }
   const basket = resolveBasket(lines, catalog, today)
   if (basket.items.length === 0) return { ok: false, error: 'The Basket is empty.' }
+  const hired = basket.items.filter((i) => i.slot)
   return {
     ok: true,
+    slots: hired.map((i, n) => ({ ...i.slot!, slotNo: n + 1 })),
+    keys: hired.map((i) => i.key),
     items: basket.items.map((i) => ({
       name: i.name,
       quantity: i.quantity,
       original: i.lineOriginal,
       final: i.lineFinal,
       discount: i.discount ? discountLabel(i.discount) : null,
+      ...(i.slot && { slotNo: hired.indexOf(i) + 1 }),
     })),
     total: basket.total,
   }

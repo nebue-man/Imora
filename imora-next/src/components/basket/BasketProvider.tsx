@@ -1,9 +1,10 @@
 'use client'
-import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { usePathname } from 'next/navigation'
-import { basketReducer, resolveBasket, type BasketAction, type BasketLine, type ResolvedBasket } from '@/lib/services/basket'
+import { asLine, basketReducer, resolveBasket, type BasketAction, type BasketLine, type ResolvedBasket } from '@/lib/services/basket'
 import { todayInColombo } from '@/lib/services/day'
 import type { Catalog } from '@/lib/services/types'
+import { useKeptHold } from './useKeptHold'
 
 const EMPTY: Catalog = { services: [], subServices: [], packages: [], spaces: [], studioPackages: [], discounts: [] }
 const STORAGE_KEY = 'imora-basket-v1'
@@ -12,10 +13,7 @@ function parse(raw: string | null): BasketLine[] {
   try {
     const parsed = raw ? JSON.parse(raw) : null
     if (!Array.isArray(parsed)) return []
-    return parsed.filter(
-      (l): l is BasketLine =>
-        l && (l.kind === 'subService' || l.kind === 'package') && typeof l.id === 'string' && Number.isFinite(l.quantity),
-    )
+    return parsed.flatMap((l) => asLine(l) ?? [])
   } catch {
     return []
   }
@@ -49,6 +47,8 @@ interface BasketContextValue {
   isOpen: boolean
   open: () => void
   close: () => void
+  /** The Booking held last from this Basket. */
+  hold: ReturnType<typeof useKeptHold>
 }
 
 const BasketContext = createContext<BasketContextValue | null>(null)
@@ -109,18 +109,24 @@ export function BasketProvider({ children }: { children: React.ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [catalog, loaded])
 
-  // Another tab changed the Basket: take its version instead of overwriting it.
+  // Another tab changed the Basket: take its version, and don't write it back. This tab may be
+  // slow, and would then undo what the other one did since.
+  const fromOtherTab = useRef<string | null>(null)
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
       if (e.key !== STORAGE_KEY) return
-      dispatch({ type: 'replace', lines: parse(e.newValue) })
+      const lines = parse(e.newValue)
+      fromOtherTab.current = JSON.stringify(lines)
+      dispatch({ type: 'replace', lines })
     }
     window.addEventListener('storage', onStorage)
     return () => window.removeEventListener('storage', onStorage)
   }, [])
 
   useEffect(() => {
-    if (loaded) save(state.lines)
+    if (!loaded || JSON.stringify(state.lines) === fromOtherTab.current) return
+    fromOtherTab.current = null
+    save(state.lines)
   }, [state.lines, loaded])
 
   const basket = useMemo(() => resolveBasket(state.lines, catalog ?? EMPTY, today), [state.lines, catalog, today])
@@ -130,9 +136,10 @@ export function BasketProvider({ children }: { children: React.ReactNode }) {
   const close = useCallback(() => setIsOpen(false), [])
   const dismissDropped = useCallback(() => setDroppedNote(0), [])
 
+  const { kept, keep, check, unsure } = useKeptHold()
   const value = useMemo(
-    () => ({ lines: state.lines, basket, dispatch, droppedNote, dismissDropped, ready, isOpen, open, close }),
-    [state.lines, basket, droppedNote, dismissDropped, ready, isOpen, open, close],
+    () => ({ lines: state.lines, basket, dispatch, droppedNote, dismissDropped, ready, isOpen, open, close, hold: { kept, keep, check, unsure } }),
+    [state.lines, basket, droppedNote, dismissDropped, ready, isOpen, open, close, kept, keep, check, unsure],
   )
   return <BasketContext.Provider value={value}>{children}</BasketContext.Provider>
 }

@@ -49,6 +49,8 @@ test('a Booking saves each item with the Price and Discount shown today, using t
       { name: 'Extra hour of coverage', quantity: 2, original: 30000, final: 30000, discount: null },
     ],
     total: 408000,
+    slots: [],
+    keys: [],
   })
 })
 
@@ -75,4 +77,24 @@ test('a quantity that isn’t a sensible whole number is refused', () => {
   for (const quantity of [Number.NaN, Infinity, 1.5, 0, 1000]) {
     assert.equal(bookingFromBasket([{ kind: 'subService', id: 'extra-hour', quantity }], catalog, '2027-03-15').ok, false, String(quantity))
   }
+})
+
+test('a hired Space becomes a Slot to keep, numbered so it can be told apart from the others', () => {
+  const studio: Catalog = {
+    ...catalog,
+    spaces: [{ slug: 'color-wall', name: 'Color Wall', summary: '', description: '', photos: ['/a.jpg'], coverFocus: 'center', inclusions: [], hourlyPrice: 6000 }],
+  }
+  const time = (day: string) => ({ day, startHour: 10, endHour: 12 })
+  const r = bookingFromBasket([
+    { kind: 'spaceHour', id: 'color-wall', quantity: 1, time: time('2027-03-20') },
+    { kind: 'subService', id: 'extra-hour', quantity: 1 },
+    { kind: 'spaceHour', id: 'color-wall', quantity: 1, time: time('2027-03-21') },
+  ], studio, '2027-03-15')
+  assert.ok(r.ok)
+  assert.deepEqual(r.items.map((i) => i.slotNo), [1, undefined, 2])
+  assert.deepEqual(r.slots, [
+    { space: 'color-wall', ...time('2027-03-20'), slotNo: 1 },
+    { space: 'color-wall', ...time('2027-03-21'), slotNo: 2 },
+  ])
+  assert.deepEqual(r.keys, ['spaceHour:color-wall:2027-03-20:10', 'spaceHour:color-wall:2027-03-21:10'])
 })

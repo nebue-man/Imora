@@ -53,15 +53,13 @@ export async function getSpacePage(slug: SpaceSlug, today: Day = todayInColombo(
   return { space, packages, opening: openingText(studio, today), discounts: catalog.discounts.filter((d) => isActive(d, today) && used.has(d.id)) }
 }
 
-/** The WhatsApp message for asking about a Space, by the hour or as a Studio package. */
-export function spaceEnquiry(space: PricedSpace, pkg?: PricedStudioPackage): string {
-  const price = ({ original, final, discount }: PriceResult, per = '') =>
-    `${formatLKR(original)}${per}${discount ? ` (${discountLabel(discount)}: ${formatLKR(final)})` : ''}`
+/** The WhatsApp message for asking about a Space. */
+export function spaceEnquiry(space: PricedSpace): string {
+  const { original, final, discount } = space.hourly
   return [
     `Hi Imora, I'd like to hire the ${space.name}.`,
-    ...(pkg
-      ? [`Studio package: ${pkg.name}, ${pkg.hours} hours, ${price(pkg.pricing)}`]
-      : [`Price: ${price(space.hourly, ' per hour')}`, 'Hours: ___']),
+    `Price: ${formatLKR(original)} per hour${discount ? ` (${discountLabel(discount)}: ${formatLKR(final)})` : ''}`,
+    'Hours: ___',
     'Preferred date and start time: ___',
   ].join('\n')
 }

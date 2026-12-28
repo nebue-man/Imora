@@ -62,17 +62,8 @@ test('asking about a Space by the hour names it and its Hourly price', async () 
   )
 })
 
-test('asking about a Studio package names its hours and Price instead', async () => {
-  const { space, packages } = await page('podcast-space')
-  assert.equal(
-    spaceEnquiry(space, packages.find((p) => p.name === 'Episode')),
-    "Hi Imora, I'd like to hire the Podcast Space.\nStudio package: Episode, 2 hours, LKR 28,000\nPreferred date and start time: ___",
-  )
-})
-
 test('asking while a Discount runs names both prices', async () => {
   await addDiscount({ target: { type: 'everything' } })
-  const { space, packages } = await page('podcast-space')
+  const { space } = await page('podcast-space')
   assert.match(spaceEnquiry(space), /^Price: LKR 12,000 per hour \(Quiet week −10%: LKR 10,800\)$/m)
-  assert.match(spaceEnquiry(space, packages[0]), /^Studio package: Episode, 2 hours, LKR 28,000 \(Quiet week −10%: LKR 25,200\)$/m)
 })

@@ -6,15 +6,15 @@ import * as t from '../db/schema.ts'
 import { clearTables, useTestDatabase } from '../db/testing.ts'
 import { spaces } from '../spaces/catalog.ts'
 import { closeDay, getSlot, removeSlot, reopenDay, saveOpeningHours, saveSlot, slotsBetween, slotsThatDontFit, studioHours } from './db.ts'
-import type { Slot } from './rules.ts'
+import type { SlotDetails } from './rules.ts'
 
 const DAY = '2027-03-20'
-const slot = (startHour: number, endHour: number, over: Partial<Slot> = {}): Omit<Slot, 'id'> => ({
+const slot = (startHour: number, endHour: number, over: Partial<SlotDetails> = {}): SlotDetails => ({
   space: 'color-wall', day: DAY, startHour, endHour, state: 'confirmed', customerName: 'Nimal', phone: null, note: '', ...over,
 })
 const blocked = (startHour: number, endHour: number) => slot(startHour, endHour, { state: 'blocked', customerName: '' })
 const on = async (day = DAY) => (await slotsBetween(day, day)).map((s) => [s.startHour, s.endHour])
-const add = async (s: Omit<Slot, 'id'>) => {
+const add = async (s: SlotDetails) => {
   assert.equal(await saveSlot(null, s), null)
   return (await slotsBetween(s.day, s.day)).find((x) => x.space === s.space && x.startHour === s.startHour)!.id
 }
@@ -42,7 +42,7 @@ test('days can be closed and opened again, and closing twice keeps the newer not
 
 test('a Slot is saved, moved and removed', async () => {
   const id = await add(slot(10, 12, { phone: '94771234567', note: 'Paid' }))
-  assert.deepEqual(await getSlot(id), { id, ...slot(10, 12, { phone: '94771234567', note: 'Paid' }) })
+  assert.deepEqual(await getSlot(id), { id, ...slot(10, 12, { phone: '94771234567', note: 'Paid' }), bookingId: null, slotNo: null, expiresAt: null })
   assert.equal(await saveSlot(id, slot(11, 14)), null)
   assert.deepEqual(await on(), [[11, 14]])
   await removeSlot(id)

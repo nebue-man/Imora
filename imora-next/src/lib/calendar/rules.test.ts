@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { cellAt, clashes, fits, hourLabel, openingText, parseOpeningHours, parseSlot, weekOf, type Slot, type SlotTime, type StudioHours } from './rules.ts'
+import { cellAt, clashes, fits, hourLabel, openingText, parseMove, parseOpeningHours, parseSlot, weekOf, type Slot, type SlotTime, type StudioHours } from './rules.ts'
 
 const TODAY = '2027-03-15' // a Monday
 const studio: StudioHours = { opens: 8, closes: 20, closedDays: [{ day: '2027-04-14', note: 'New Year' }] }
 const at = (startHour: number, endHour: number, state: Slot['state'] = 'confirmed', over: Partial<Slot> = {}): Slot => ({
-  id: startHour, space: 'color-wall', day: TODAY, startHour, endHour, state, customerName: 'Nimal', phone: null, note: '', ...over,
+  id: startHour, space: 'color-wall', day: TODAY, startHour, endHour, state, customerName: 'Nimal', phone: null, note: '', bookingId: null, slotNo: null, expiresAt: null, ...over,
 })
 const form = { space: 'color-wall', day: '2027-03-20', startHour: '10', endHour: '13', state: 'confirmed', customerName: ' Nimal ', phone: '077 123 4567', note: ' Paid ' }
 const errorsOf = (over: Record<string, string>, current?: SlotTime) => {
@@ -100,4 +100,14 @@ test('a Slot stops fitting when the hours change or the day is closed', () => {
   assert.equal(fits(at(8, 20), { ...studio, opens: 9 }), false)
   assert.equal(fits(at(18, 20), { ...studio, closes: 19 }), false)
   assert.equal(fits(at(10, 12, 'confirmed', { day: '2027-04-14' }), studio), false)
+})
+
+test('moving a Booking’s Slot keeps its length, and says so at the start when it would end too late', () => {
+  const booked = at(10, 13)
+  const move = (input: object) => parseMove({ day: '2027-03-20', note: '', ...input }, booked, studio, TODAY)
+  assert.deepEqual(move({ startHour: '14', note: ' Later ' }), { ok: true, value: { day: '2027-03-20', startHour: 14, note: 'Later' } })
+  const late = move({ startHour: '18' })
+  assert.ok(!late.ok)
+  assert.deepEqual(Object.keys(late.errors), ['startHour'])
+  assert.equal(move({ startHour: '' }).ok, false)
 })

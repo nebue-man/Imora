@@ -50,6 +50,13 @@
       "when": 1798450575537,
       "tag": "0006_calendar",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798455148315,
+      "tag": "0007_booking_slots",
+      "breakpoints": true
     }
   ]
 }

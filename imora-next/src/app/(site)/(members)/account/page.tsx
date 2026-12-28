@@ -6,7 +6,8 @@ import { ensureWelcomeReward } from '@/lib/members/db'
 import { requireMember } from '@/lib/members/session'
 import { displayPhone } from '@/lib/members/phone'
 import { bookingsForMember } from '@/lib/bookings/db'
-import { STATE_LABEL } from '@/lib/bookings/rules'
+import { SLOTS_LABEL, slotsStatus, STATE_LABEL } from '@/lib/bookings/rules'
+import { whenText } from '@/lib/calendar/rules'
 import { rewardLevels } from '@/lib/rewards/db'
 import { pointsText, rewardLabel, rewardProgress } from '@/lib/rewards/rules'
 import { POINTS_LAST_MONTHS } from '@/lib/points/expiry'
@@ -27,6 +28,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
     pointsOf(member.id), bookingsForMember(member.id), rewardLevels(), searchParams,
   ])
   const { usable, next } = rewardProgress(levels, available)
+  const now = new Date()
   const holding = bookings.filter((b) => b.state === 'requested' && b.reward)
 
   return (
@@ -66,17 +68,21 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           <p className="mb-lead">Nothing yet. Bookings you send from the Basket while signed in show here.</p>
         ) : (
           <ul className="mb-history">
-            {bookings.map((b) => (
+            {bookings.map((b) => {
+              const time = slotsStatus(b.state, b.slots, now)
+              return (
               <li key={b.id}>
                 <span>
                   {b.items.map((i) => (i.quantity > 1 ? `${i.name} ×${i.quantity}` : i.name)).join(', ')}
                   <small className="mb-ref"> · {b.ref} · {formatLKR(b.total)}{b.reward && ` with ${b.reward.percent}% Reward`}</small>
+                  {b.slots.length > 0 && b.state !== 'cancelled' && <small className="mb-ref"> · {b.slots.map(whenText).join('; ')}</small>}
                 </span>
                 <span>
-                  <time dateTime={b.createdAt.toISOString()}>{day.format(b.createdAt)}</time> · {STATE_LABEL[b.state]}
+                  <time dateTime={b.createdAt.toISOString()}>{day.format(b.createdAt)}</time> · {time ? SLOTS_LABEL[time] : STATE_LABEL[b.state]}
                 </span>
               </li>
-            ))}
+              )
+            })}
           </ul>
         )}
       </section>

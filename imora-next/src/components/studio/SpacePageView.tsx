@@ -1,8 +1,10 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { waHref } from '@/lib/constants'
-import { Offers, Price } from '@/components/services/Pricing'
+import { Offers } from '@/components/services/Pricing'
+import { MAX_DAYS_AHEAD } from '@/lib/calendar/rules'
 import { COVER_POSITION, MIN_HOURS, spaceEnquiry, type SpacePageData, type SpaceSlug } from '@/lib/spaces'
+import HireSpace from './HireSpace'
 import PodcastSetup from './PodcastSetup'
 import SpaceViewerLazy from './SpaceViewerLazy'
 import StudioCta from './StudioCta'
@@ -13,18 +15,11 @@ const RUN_BY_US: Partial<Record<SpaceSlug, string>> = {
   'podcast-space': 'Want our team to record and edit it for you?',
 }
 
-function AskLink({ href, about }: { href: string; about: string }) {
-  return (
-    <a className="btn space-ask" href={href} target="_blank" rel="noopener noreferrer" aria-label={`Ask on WhatsApp about ${about}`}>
-      Ask on WhatsApp
-    </a>
-  )
-}
-
 export default function SpacePageView({ data }: { data: SpacePageData }) {
   const { space, packages, opening, discounts } = data
   const [cover, ...photos] = space.photos
   const runByUs = RUN_BY_US[space.slug]
+  const askHref = waHref(spaceEnquiry(space))
 
   return (
     <main className="sp">
@@ -44,34 +39,9 @@ export default function SpacePageView({ data }: { data: SpacePageData }) {
         <div className="container">
           <div className="sp-head">
             <h2>Hire it</h2>
-            <p>{opening} The shortest hire is {MIN_HOURS} hours.</p>
+            <p>{opening} The shortest hire is {MIN_HOURS} hours. Book from one day to {MAX_DAYS_AHEAD} days ahead.</p>
           </div>
-          <div className="sp-packages">
-            <article className="sp-package">
-              <h3>By the hour</h3>
-              <p className="sp-desc">Pick your own hours.{space.inclusions.length > 0 && ' These come with every hire:'}</p>
-              <ul className="sp-contents">
-                {space.inclusions.map((inc) => <li key={inc}>{inc}</li>)}
-              </ul>
-              <div className="sp-buy">
-                <Price pricing={space.hourly} per="per hour" />
-                <AskLink href={waHref(spaceEnquiry(space))} about={`${space.name} by the hour`} />
-              </div>
-            </article>
-            {packages.map((p) => (
-              <article className="sp-package" key={p.id}>
-                <h3>{p.name}</h3>
-                <p className="sp-desc">{p.hours} hours, with everything in an hourly hire{p.inclusions.length > 0 ? ', plus:' : '.'}</p>
-                <ul className="sp-contents">
-                  {p.inclusions.map((inc) => <li key={inc}>{inc}</li>)}
-                </ul>
-                <div className="sp-buy">
-                  <Price pricing={p.pricing} />
-                  <AskLink href={waHref(spaceEnquiry(space, p))} about={`the ${space.name} ${p.name} package`} />
-                </div>
-              </article>
-            ))}
-          </div>
+          <HireSpace space={space} packages={packages} askHref={askHref} />
           <p className="sp-note">
             All prices are in Sri Lankan rupees and are final, with no extra tax. We&rsquo;ll confirm your time on WhatsApp.
           </p>
@@ -107,7 +77,7 @@ export default function SpacePageView({ data }: { data: SpacePageData }) {
 
       {space.slug === 'podcast-space' && <PodcastSetup />}
 
-      <StudioCta title={<>Ready to hire<br />the {space.name}?</>} href={waHref(spaceEnquiry(space))} />
+      <StudioCta title={<>Ready to hire<br />the {space.name}?</>} href={askHref} />
     </main>
   )
 }
