@@ -3,9 +3,11 @@
 // real offer (2026-12-19). Every price and description is a PLACEHOLDER for
 // layout and testing: the owner sets the real ones in /admin.
 // This data is loaded into the database by `npm run db:setup` (empty database)
-// or `npm run db:replace-catalog` (wipes the catalog tables first).
+// or `npm run db:replace-catalog` (wipes the catalog tables first,
+// but never the Spaces, whose starter data is in ../spaces/catalog.ts).
 // Prices are fixed amounts in LKR and are final (no tax line).
 // ─────────────────────────────────────────────────────────────────────────
+import { spaces, studioPackages } from '../spaces/catalog.ts'
 import type { Catalog } from './types.ts'
 
 const img = (id: string) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=1800&q=80`
@@ -109,4 +111,7 @@ export const catalog: Catalog = {
   // No Packages or Discounts yet: the owner adds them in /admin.
   packages: [],
   discounts: [],
+
+  spaces,
+  studioPackages,
 }

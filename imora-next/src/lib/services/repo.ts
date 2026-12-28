@@ -20,11 +20,13 @@ export async function loadCatalog(): Promise<Catalog> {
   }
 
   const d = db()
-  const [services, subServices, packages, items, discounts] = await Promise.all([
+  const [services, subServices, packages, items, spaces, studioPackages, discounts] = await Promise.all([
     d.select().from(t.services).orderBy(asc(t.services.sort)),
     d.select().from(t.subServices).orderBy(asc(t.subServices.sort), asc(t.subServices.name)),
     d.select().from(t.packages).orderBy(asc(t.packages.sort), asc(t.packages.name)),
     d.select().from(t.packageItems).orderBy(asc(t.packageItems.sort)),
+    d.select().from(t.spaces).orderBy(asc(t.spaces.sort)),
+    d.select().from(t.studioPackages).orderBy(asc(t.studioPackages.hours), asc(t.studioPackages.price), asc(t.studioPackages.name)),
     d.select().from(t.discounts),
   ])
 
@@ -36,6 +38,8 @@ export async function loadCatalog(): Promise<Catalog> {
       ...(image ? { image } : {}),
       items: items.filter((i) => i.packageId === p.id).map((i) => ({ subServiceId: i.subServiceId, quantity: i.quantity })),
     })),
+    spaces: spaces.map(({ sort: _s, ...s }) => s),
+    studioPackages,
     discounts: discounts.map(({ startsOn, endsOn, ...d }) => ({
       ...d,
       ...(startsOn ? { startsOn } : {}),
@@ -50,6 +54,8 @@ export function publicCatalog(c: Catalog): Catalog {
     services: c.services,
     subServices: c.subServices.filter((s) => s.visible),
     packages: c.packages.filter((p) => p.visible),
+    spaces: c.spaces,
+    studioPackages: c.studioPackages.filter((p) => p.visible),
     discounts: c.discounts.filter((d) => d.visible),
   }
 }

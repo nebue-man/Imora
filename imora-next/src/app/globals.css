@@ -633,6 +633,9 @@ a.svc-card:hover .svc-card-go b{transform:translateX(5px);}
 /* Space pages reuse the Service page styles (.sp). The dark top keeps the menu readable over bright photos. */
 .sp-hero-scrim.space-scrim{background:linear-gradient(180deg,rgba(5,5,6,.88) 0%,rgba(5,5,6,.7) 12%,rgba(5,5,6,.2) 34%,rgba(5,5,6,.4) 55%,var(--bg) 100%);}
 .sp-price small{font-size:13px;color:var(--muted);}
+.sp-photos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:22px;}
+.sp-photo{position:relative;aspect-ratio:3/2;border-radius:6px;overflow:hidden;background:var(--bg-alt);}
+.sp-photo img{object-fit:cover;}
 .space-ask{padding:13px 22px;font-size:11px;}
 .space-link{color:var(--gold);text-decoration:underline;text-underline-offset:4px;}
 

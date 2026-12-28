@@ -6,15 +6,16 @@ import { and, eq, inArray, sql } from 'drizzle-orm'
 import { db, isStillUsed } from '../db/client.ts'
 import * as t from '../db/schema.ts'
 import type { Catalog, Discount, Package, SubService } from '../services/types.ts'
+import type { Space, SpaceSlug, StudioPackage } from '../spaces/types.ts'
 
-type PricedKind = 'subService' | 'package'
+type PricedKind = 'subService' | 'package' | 'studioPackage'
 export type ItemKind = PricedKind | 'discount'
 /** Why nothing was saved, for the form to show; null if it was saved. */
 export type Problem = { errors?: Record<string, string>; error?: string } | null
 
 const gone = (what: string) => `This ${what} was deleted in the meantime. Go back and add it again.`
 
-async function allExist(table: typeof t.subServices | typeof t.packages, ids: string[]): Promise<boolean> {
+async function allExist(table: typeof t.subServices | typeof t.packages | typeof t.studioPackages, ids: string[]): Promise<boolean> {
   const found = await db().select({ id: table.id }).from(table).where(inArray(table.id, ids))
   return found.length === new Set(ids).size
 }
@@ -54,10 +55,25 @@ export async function savePackage(id: string | null, { items, image, ...pkg }: O
   return null
 }
 
+export async function saveSpace(slug: SpaceSlug, value: Omit<Space, 'slug' | 'name'>): Promise<Problem> {
+  const rows = await db().update(t.spaces).set(value).where(eq(t.spaces.slug, slug)).returning({ slug: t.spaces.slug })
+  return rows.length ? null : { error: 'This Space isn’t set up in the database yet, so nothing was saved.' }
+}
+
+export async function saveStudioPackage(id: string | null, value: Omit<StudioPackage, 'id'>): Promise<Problem> {
+  if (id) {
+    const rows = await db().update(t.studioPackages).set(value).where(eq(t.studioPackages.id, id)).returning({ id: t.studioPackages.id })
+    return rows.length ? null : { error: gone('studio package') }
+  }
+  await db().insert(t.studioPackages).values({ id: newId(value.space, value.name), ...value })
+  return null
+}
+
 export async function saveDiscount(id: string | null, value: Omit<Discount, 'id'>): Promise<Problem> {
   const { target } = value
   if (target.type === 'subServices' && !(await allExist(t.subServices, target.ids))) return { errors: { target: tickedGone('sub-services') } }
   if (target.type === 'packages' && !(await allExist(t.packages, target.ids))) return { errors: { target: tickedGone('packages') } }
+  if (target.type === 'studioPackages' && !(await allExist(t.studioPackages, target.ids))) return { errors: { target: tickedGone('studio packages') } }
   const row = { ...value, startsOn: value.startsOn ?? null, endsOn: value.endsOn ?? null }
   if (id) {
     const rows = await db().update(t.discounts).set(row).where(eq(t.discounts.id, id)).returning({ id: t.discounts.id })
@@ -68,7 +84,7 @@ export async function saveDiscount(id: string | null, value: Omit<Discount, 'id'
 }
 
 const tableFor = (kind: ItemKind) =>
-  kind === 'subService' ? t.subServices : kind === 'package' ? t.packages : t.discounts
+  ({ subService: t.subServices, package: t.packages, studioPackage: t.studioPackages, discount: t.discounts })[kind]
 
 export async function setVisible(kind: ItemKind, id: string, visible: boolean): Promise<{ message?: string }> {
   const table = tableFor(kind)
@@ -77,7 +93,7 @@ export async function setVisible(kind: ItemKind, id: string, visible: boolean): 
 }
 
 /** The kind of Discount target that lists items of this kind. */
-const targetTypeFor = (kind: PricedKind) => (kind === 'subService' ? 'subServices' : 'packages')
+const targetTypeFor = (kind: PricedKind) => `${kind}s` as const
 
 /**
  * Deletes an item and takes it out of any Discount that named it, together or not at

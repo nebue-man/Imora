@@ -51,11 +51,15 @@ function applies(d: Discount, item: Priceable): boolean {
       return true
     case 'service':
       // A Package follows the Service page it is on (item.service).
-      return d.target.service === item.service
+      return 'service' in item && d.target.service === item.service
     case 'subServices':
       return item.kind === 'subService' && d.target.ids.includes(item.id)
     case 'packages':
       return item.kind === 'package' && d.target.ids.includes(item.id)
+    case 'space':
+      return 'space' in item && d.target.space === item.space
+    case 'studioPackages':
+      return item.kind === 'studioPackage' && d.target.ids.includes(item.id)
   }
 }
 
@@ -64,7 +68,7 @@ function reduce(price: number, d: Discount): number {
   return Math.max(0, reduced)
 }
 
-/** The price of a Sub-service or Package after its best active Discount. */
+/** The price of an item, or of one hour in a Space, after its best active Discount. */
 export function priceFor(item: Priceable, discounts: Discount[], today: Day): PriceResult {
   let best: PriceResult = { original: item.price, final: item.price, discount: null }
   for (const d of discounts) {

@@ -1,30 +1,71 @@
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
-import { findSpace, getSpaces, spaceEnquiry } from './index.ts'
+import { before, beforeEach, test } from 'node:test'
+import { db } from '../db/client.ts'
+import * as t from '../db/schema.ts'
+import { clearTables, useTestDatabase } from '../db/testing.ts'
+import type { Discount } from '../services/types.ts'
+import { spaces, studioPackages } from './catalog.ts'
+import { getSpacePage, getSpaces, spaceEnquiry } from './index.ts'
 
-test('the studio has its four Spaces, in the agreed order', () => {
-  assert.deepEqual(getSpaces().map((s) => s.name), ['Infinity Room', 'Audio Studio', 'Podcast Space', 'Color Wall'])
+const TODAY = '2027-03-15'
+const addDiscount = (over: Partial<Discount> & Pick<Discount, 'target'>) =>
+  db().insert(t.discounts).values({ id: 'd', name: 'Quiet week', kind: 'percent', value: 10, visible: true, ...over })
+const page = async (slug: Parameters<typeof getSpacePage>[0]) => (await getSpacePage(slug, TODAY))!
+
+before(useTestDatabase)
+beforeEach(async () => {
+  await clearTables()
+  // Out of order on purpose: `sort` decides.
+  await db().insert(t.spaces).values(spaces.map((s, sort) => ({ ...s, sort })).reverse())
+  await db().insert(t.studioPackages).values(studioPackages)
 })
 
-test('a Space is found by its address, and an unknown address finds nothing', () => {
-  assert.equal(findSpace('color-wall')?.name, 'Color Wall')
-  assert.equal(findSpace('ballroom'), null)
-  assert.equal(findSpace('constructor'), null)
+test('the studio has its four Spaces, in the agreed order', async () => {
+  assert.deepEqual((await getSpaces(TODAY)).map((s) => s.name), ['Infinity Room', 'Audio Studio', 'Podcast Space', 'Color Wall'])
 })
 
-test('asking about a Space by the hour names it and its Hourly price', () => {
-  const space = findSpace('infinity-room')!
+test('a Space page has its own visible Studio packages and no one else’s', async () => {
+  await db().insert(t.studioPackages).values({ id: 'x', space: 'color-wall', name: 'Not ready', hours: 3, price: 1, visible: false })
+  const p = await page('color-wall')
+  assert.equal(p.space.name, 'Color Wall')
+  assert.deepEqual(p.packages.map((x) => x.name), ['Quick shoot', 'Half day'])
+})
+
+test('a Space that isn’t in the database has no page', async () => {
+  await clearTables()
+  assert.equal(await getSpacePage('color-wall', TODAY), null)
+})
+
+test('a Discount shows on the Space it is for, with the reduced prices, and only while it runs', async () => {
+  await addDiscount({ target: { type: 'space', space: 'audio-studio' }, endsOn: TODAY })
+  const audio = await page('audio-studio')
+  assert.equal(audio.space.hourly.final, 7200)
+  assert.deepEqual(audio.packages.map((x) => x.pricing.final), [16200, 54000])
+  assert.deepEqual(audio.discounts.map((d) => d.name), ['Quiet week'])
+  assert.deepEqual((await page('color-wall')).discounts, [])
+  assert.deepEqual((await getSpaces(TODAY)).map((s) => s.hourly.final), [10000, 7200, 12000, 6000])
+  assert.equal((await getSpacePage('audio-studio', '2027-03-16'))!.space.hourly.final, 8000)
+})
+
+test('asking about a Space by the hour names it and its Hourly price', async () => {
+  const { space } = await page('infinity-room')
   assert.equal(
     spaceEnquiry(space),
     "Hi Imora, I'd like to hire the Infinity Room.\nPrice: LKR 10,000 per hour\nHours: ___\nPreferred date and start time: ___",
   )
 })
 
-test('asking about a Studio package names its hours and Price instead', () => {
-  const space = findSpace('podcast-space')!
-  const episode = space.packages.find((p) => p.name === 'Episode')!
+test('asking about a Studio package names its hours and Price instead', async () => {
+  const { space, packages } = await page('podcast-space')
   assert.equal(
-    spaceEnquiry(space, episode),
+    spaceEnquiry(space, packages.find((p) => p.name === 'Episode')),
     "Hi Imora, I'd like to hire the Podcast Space.\nStudio package: Episode, 2 hours, LKR 28,000\nPreferred date and start time: ___",
   )
+})
+
+test('asking while a Discount runs names both prices', async () => {
+  await addDiscount({ target: { type: 'everything' } })
+  const { space, packages } = await page('podcast-space')
+  assert.match(spaceEnquiry(space), /^Price: LKR 12,000 per hour \(Quiet week −10%: LKR 10,800\)$/m)
+  assert.match(spaceEnquiry(space, packages[0]), /^Studio package: Episode, 2 hours, LKR 28,000 \(Quiet week −10%: LKR 25,200\)$/m)
 })

@@ -1,8 +1,8 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { waHref } from '@/lib/constants'
-import { formatLKR } from '@/lib/services/pricing'
-import { spaceEnquiry, type Space, type SpaceSlug } from '@/lib/spaces'
+import { Offers, Price } from '@/components/services/Pricing'
+import { COVER_POSITION, spaceEnquiry, type SpacePageData, type SpaceSlug } from '@/lib/spaces'
 import PodcastSetup from './PodcastSetup'
 import SpaceViewerLazy from './SpaceViewerLazy'
 import StudioCta from './StudioCta'
@@ -21,13 +21,15 @@ function AskLink({ href, about }: { href: string; about: string }) {
   )
 }
 
-export default function SpacePageView({ space }: { space: Space }) {
+export default function SpacePageView({ data }: { data: SpacePageData }) {
+  const { space, packages, discounts } = data
+  const [cover, ...photos] = space.photos
   const runByUs = RUN_BY_US[space.slug]
 
   return (
     <main className="sp">
       <section className="sp-hero">
-        <Image src={space.coverImage} alt="" fill priority sizes="100vw" className="sp-hero-img" />
+        <Image src={cover} alt="" fill priority sizes="100vw" className="sp-hero-img" style={{ objectPosition: COVER_POSITION[space.coverFocus] }} />
         <div className="sp-hero-scrim space-scrim" />
         <div className="container sp-hero-in">
           <Link href="/studio" className="sp-back">&larr; All Spaces</Link>
@@ -35,6 +37,8 @@ export default function SpacePageView({ space }: { space: Space }) {
           <p>{space.description}</p>
         </div>
       </section>
+
+      <Offers discounts={discounts} hourly={space.hourly.discount} />
 
       <section className="sp-section">
         <div className="container">
@@ -45,24 +49,24 @@ export default function SpacePageView({ space }: { space: Space }) {
           <div className="sp-packages">
             <article className="sp-package">
               <h3>By the hour</h3>
-              <p className="sp-desc">Pick your own hours. These come with every hire:</p>
+              <p className="sp-desc">Pick your own hours.{space.inclusions.length > 0 && ' These come with every hire:'}</p>
               <ul className="sp-contents">
                 {space.inclusions.map((inc) => <li key={inc}>{inc}</li>)}
               </ul>
               <div className="sp-buy">
-                <span className="sp-price">{formatLKR(space.hourlyPrice)} <small>per hour</small></span>
+                <Price pricing={space.hourly} per="per hour" />
                 <AskLink href={waHref(spaceEnquiry(space))} about={`${space.name} by the hour`} />
               </div>
             </article>
-            {space.packages.map((p) => (
+            {packages.map((p) => (
               <article className="sp-package" key={p.id}>
                 <h3>{p.name}</h3>
-                <p className="sp-desc">{p.hours} hours, with everything in an hourly hire, plus:</p>
+                <p className="sp-desc">{p.hours} hours, with everything in an hourly hire{p.inclusions.length > 0 ? ', plus:' : '.'}</p>
                 <ul className="sp-contents">
                   {p.inclusions.map((inc) => <li key={inc}>{inc}</li>)}
                 </ul>
                 <div className="sp-buy">
-                  <span className="sp-price">{formatLKR(p.price)}</span>
+                  <Price pricing={p.pricing} />
                   <AskLink href={waHref(spaceEnquiry(space, p))} about={`the ${space.name} ${p.name} package`} />
                 </div>
               </article>
@@ -78,6 +82,18 @@ export default function SpacePageView({ space }: { space: Space }) {
           )}
         </div>
       </section>
+
+      {photos.length > 0 && (
+        <section className="sp-section" aria-label={`Photos of the ${space.name}`}>
+          <div className="container sp-photos">
+            {photos.map((url, i) => (
+              <div className="sp-photo" key={url}>
+                <Image src={url} alt={`${space.name}, photo ${i + 2}`} fill sizes="(max-width: 900px) 100vw, 50vw" />
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className="sp-section room">
         <div className="container">

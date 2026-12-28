@@ -4,28 +4,32 @@ import Link from 'next/link'
 import StudioCta from '@/components/studio/StudioCta'
 import { waHref } from '@/lib/constants'
 import { formatLKR } from '@/lib/services/pricing'
-import { getSpaces } from '@/lib/spaces'
+import { COVER_POSITION, getSpaces } from '@/lib/spaces'
 
 export const metadata: Metadata = {
   title: 'Studio Services: four Spaces to hire | Imora',
   description: 'Hire the Infinity Room, Audio Studio, Podcast Space or Color Wall at Imora in Sri Lanka, by the hour or as a package.',
 }
 
-export default function StudioPage() {
+// Rendered on every request, so Admin edits and Discounts show up immediately.
+export const dynamic = 'force-dynamic'
+
+export default async function StudioPage() {
+  const spaces = await getSpaces()
   return (
     <main>
       <section className="spaces" aria-labelledby="spaces-title">
         <h1 id="spaces-title" className="spaces-title">Studio Services</h1>
         <div className="spaces-row">
-          {getSpaces().map((s) => (
+          {spaces.map((s) => (
             <Link className="space-panel" href={`/studio/${s.slug}`} key={s.slug}>
-              <Image src={s.coverImage} alt="" fill priority style={{ objectPosition: s.coverFocus }} sizes="(max-width: 900px) 100vw, 50vw" />
+              <Image src={s.photos[0]} alt="" fill priority style={{ objectPosition: COVER_POSITION[s.coverFocus] }} sizes="(max-width: 900px) 100vw, 50vw" />
               <div className="space-panel-in">
                 <h2>{s.name}</h2>
                 <div className="space-panel-more">
                   <div>
                     <p>{s.summary}</p>
-                    <p className="space-panel-price">{formatLKR(s.hourlyPrice)} per hour</p>
+                    <p className="space-panel-price">{s.hourly.discount && <><s aria-label={`was ${formatLKR(s.hourly.original)}`}>{formatLKR(s.hourly.original)}</s>{' '}</>}{formatLKR(s.hourly.final)} per hour</p>
                   </div>
                 </div>
                 <span className="space-panel-go">See the Space <span aria-hidden="true">→</span></span>

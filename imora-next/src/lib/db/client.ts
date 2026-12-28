@@ -3,7 +3,7 @@ import { drizzle } from 'drizzle-orm/neon-http'
 import * as schema from './schema.ts'
 
 export function hasDatabase(): boolean {
-  return Boolean(process.env.DATABASE_URL)
+  return Boolean(instance || process.env.DATABASE_URL)
 }
 
 function errorCode(e: unknown): string | undefined {

@@ -40,6 +40,8 @@ export default async function DiscountAdminPage({ params }: { params: Promise<{ 
             services={c.services.map((s) => ({ slug: s.slug, name: s.name }))}
             subServices={c.subServices.map((s) => ({ id: s.id, label: s.name, group: serviceName(s.service) }))}
             packages={c.packages.map((p) => ({ id: p.id, label: p.name, group: serviceName(p.service) }))}
+            spaces={c.spaces.map((s) => ({ slug: s.slug, name: s.name }))}
+            studioPackages={c.spaces.flatMap((s) => c.studioPackages.filter((p) => p.space === s.slug).map((p) => ({ id: p.id, label: p.name, group: s.name })))}
           />
           <div className="ad-row">
             <TextField name="startsOn" label="Starts (optional)" type="date" defaultValue={existing?.startsOn} />

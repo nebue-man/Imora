@@ -1,13 +1,33 @@
-export type SpaceSlug = 'infinity-room' | 'audio-studio' | 'podcast-space' | 'color-wall'
+// Domain types for the studio's Spaces. Vocabulary follows /GLOSSARY.md.
+
+export const SPACE_SLUGS = ['infinity-room', 'audio-studio', 'podcast-space', 'color-wall'] as const
+
+export type SpaceSlug = (typeof SPACE_SLUGS)[number]
+
+export function isSpaceSlug(s: string): s is SpaceSlug {
+  return (SPACE_SLUGS as readonly string[]).includes(s)
+}
+
+/** The shortest hire, and the longest: one opening day, 8 am to 8 pm (docs/studio-spaces-plan.md). */
+export const MIN_HOURS = 2
+export const MAX_HOURS = 12
+
+/** Which part of the cover photo to keep where it is cropped narrow. */
+export const COVER_FOCUSES = ['left', 'center', 'right'] as const
+export type CoverFocus = (typeof COVER_FOCUSES)[number]
+/** As CSS object-position. Left and right stop short of the edge, where a photo rarely has its subject. */
+export const COVER_POSITION: Record<CoverFocus, string> = { left: '25% 50%', center: '50% 50%', right: '75% 50%' }
 
 /** A set number of hours in one Space plus Inclusions, at one Price. */
 export interface StudioPackage {
   id: string
+  space: SpaceSlug
   name: string
   hours: number
   inclusions: string[]
   /** Fixed price in LKR. */
   price: number
+  visible: boolean
 }
 
 export interface Space {
@@ -17,12 +37,11 @@ export interface Space {
   summary: string
   /** Longer intro at the top of the Space page. */
   description: string
-  coverImage: string
-  /** Which part of the photo to keep in a narrow panel (CSS object-position). */
-  coverFocus?: string
+  /** At least one. The first is the cover. */
+  photos: string[]
+  coverFocus: CoverFocus
   /** What comes with every hire, by the hour or as a package. */
   inclusions: string[]
   /** LKR for one hour. */
   hourlyPrice: number
-  packages: StudioPackage[]
 }

@@ -1,4 +1,5 @@
-// Domain types for Service pages. Vocabulary follows /GLOSSARY.md.
+// Domain types for Service pages, and the Catalog they share with the Spaces. Vocabulary follows /GLOSSARY.md.
+import type { Space, SpaceSlug, StudioPackage } from '../spaces/types.ts'
 
 export const SERVICE_SLUGS = [
   'photography',
@@ -65,6 +66,12 @@ export type DiscountTarget =
   | { type: 'service'; service: ServiceSlug }
   | { type: 'subServices'; ids: string[] }
   | { type: 'packages'; ids: string[] }
+  /** Its Hourly price and all its Studio packages. */
+  | { type: 'space'; space: SpaceSlug }
+  | { type: 'studioPackages'; ids: string[] }
+
+/** What each kind of target that lists items calls one of them, in the Admin. */
+export const TARGET_NOUN = { subServices: 'sub-service', packages: 'package', studioPackages: 'studio package' } as const
 
 export interface Discount {
   id: string
@@ -84,10 +91,14 @@ export interface Catalog {
   services: Service[]
   subServices: SubService[]
   packages: Package[]
+  spaces: Space[]
+  studioPackages: StudioPackage[]
   discounts: Discount[]
 }
 
-/** Something that can be priced: a Sub-service or a Package. */
+/** Something that can be priced: a Sub-service, a Package, one hour in a Space or a Studio package. */
 export type Priceable =
   | ({ kind: 'subService' } & SubService)
   | ({ kind: 'package' } & Package)
+  | { kind: 'spaceHour'; space: SpaceSlug; price: number }
+  | ({ kind: 'studioPackage' } & StudioPackage)

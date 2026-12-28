@@ -6,6 +6,7 @@ import type { BookingItem } from '../bookings/record.ts'
 import type { BookingSource, BookingState } from '../bookings/rules.ts'
 import type { PickedReward } from '../rewards/rules.ts'
 import type { DiscountTarget, ServiceSlug } from '../services/types.ts'
+import type { CoverFocus, SpaceSlug } from '../spaces/types.ts'
 
 export const services = pgTable('services', {
   slug: text('slug').$type<ServiceSlug>().primaryKey(),
@@ -51,6 +52,30 @@ export const packageItems = pgTable(
   },
   (t) => [primaryKey({ columns: [t.packageId, t.subServiceId] })],
 )
+
+/** The studio's four Spaces. Fixed, like the six Services: the owner edits what is in each. */
+export const spaces = pgTable('spaces', {
+  slug: text('slug').$type<SpaceSlug>().primaryKey(),
+  name: text('name').notNull(),
+  summary: text('summary').notNull(),
+  description: text('description').notNull(),
+  /** Links, the cover first. */
+  photos: jsonb('photos').$type<string[]>().notNull(),
+  coverFocus: text('cover_focus').$type<CoverFocus>().notNull().default('center'),
+  inclusions: jsonb('inclusions').$type<string[]>().notNull().default([]),
+  hourlyPrice: integer('hourly_price').notNull(),
+  sort: integer('sort').notNull().default(0),
+})
+
+export const studioPackages = pgTable('studio_packages', {
+  id: text('id').primaryKey(),
+  space: text('space').$type<SpaceSlug>().notNull().references(() => spaces.slug),
+  name: text('name').notNull(),
+  hours: integer('hours').notNull(),
+  inclusions: jsonb('inclusions').$type<string[]>().notNull().default([]),
+  price: integer('price').notNull(),
+  visible: boolean('visible').notNull().default(true),
+})
 
 export const discounts = pgTable('discounts', {
   id: text('id').primaryKey(),

@@ -50,8 +50,10 @@ Placeholders, until the owner sets the real ones:
 ## Stages (each tested and committed on `dev`)
 
 1. **The look.** The `/studio` panels, the four Space pages, homepage and footer wording. Data comes from one placeholder file.
-2. **Admin.** Spaces, Hourly prices, Studio packages, photos, and Discounts on them. The data moves into the database. Each Space can then have several photos; stage 1 shows one.
+2. **Admin.** Spaces, Hourly prices, Studio packages, photos, and Discounts on them. The data moves into the database. Each Space can then have several photos; stage 1 shows one. A fixed-amount Discount on a Space comes off each hour, and once off each Studio package.
 3. **Calendar.** Opening hours, closed days, blocked times and phone bookings in the Admin. The opening hours on the Space pages, fixed text until then, follow the Admin.
 4. **Booking.** Choosing a time, the Basket, Holds and Confirming. The privacy page is updated, because names and numbers of non-Members are now stored.
+
+Stage 2 needs migration 0005 (`npm run db:setup`, which also loads the starter Spaces) on a database **before** its code is deployed there: every page that reads the Catalog, not only `/studio`, now reads the new tables. Done on the preview database 2026-12-28; the live one is still to do.
 
 Until stage 4 the Space pages use an "Ask on WhatsApp" button. Testing uses the preview database only. **`dev` must not go to `main` while the prices are placeholders**, and the live site changes only when the owner approves the launch.

@@ -56,6 +56,8 @@ body:has(.admin), body:has(.admin) a, body:has(.admin) button{cursor:auto !impor
 .ad-form-actions .ad-btn{width:100%;max-width:320px;}
 .ad-preview{width:100%;max-width:360px;aspect-ratio:3/2;object-fit:cover;border-radius:8px;}
 
+.ad-photos{list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;}
+
 .ad-section{margin-top:36px;padding-top:24px;border-top:1px solid rgba(255,255,255,.12);display:grid;gap:14px;}
 .ad-section-head{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;}
 

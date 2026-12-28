@@ -1,7 +1,8 @@
 // Checks what the shop owner types into Admin forms and turns it into clean
 // catalog values, with a plain-English message per bad field.
 import type { RewardLevel } from '../rewards/rules.ts'
-import { isServiceSlug as isSlug, type Discount, type Package, type ServiceSlug, type SubService } from '../services/types.ts'
+import { isServiceSlug, TARGET_NOUN, type Discount, type Package, type ServiceSlug, type SubService } from '../services/types.ts'
+import { COVER_FOCUSES, isSpaceSlug, MAX_HOURS, MIN_HOURS, type CoverFocus, type Space, type StudioPackage } from '../spaces/types.ts'
 
 export type Parsed<T> = { ok: true; value: T } | { ok: false; errors: Record<string, string> }
 
@@ -37,7 +38,7 @@ function requireName(input: Input, errors: Record<string, string>): string {
 
 function requireService(input: Input, errors: Record<string, string>): ServiceSlug {
   const service = str(input.service)
-  if (!isSlug(service)) errors.service = 'Choose one of the six services.'
+  if (!isServiceSlug(service)) errors.service = 'Choose one of the six services.'
   return service as ServiceSlug
 }
 
@@ -106,12 +107,16 @@ export function parseDiscount(input: Input & { targetIds?: unknown[] }): Parsed<
     target = { type: 'everything' }
   } else if (targetType === 'service') {
     const service = str(input.targetService)
-    if (isSlug(service)) target = { type: 'service', service }
+    if (isServiceSlug(service)) target = { type: 'service', service }
     else errors.target = 'Choose which service this applies to.'
-  } else if (targetType === 'subServices' || targetType === 'packages') {
+  } else if (targetType === 'space') {
+    const space = str(input.targetSpace)
+    if (isSpaceSlug(space)) target = { type: 'space', space }
+    else errors.target = 'Choose which Space this applies to.'
+  } else if (targetType === 'subServices' || targetType === 'packages' || targetType === 'studioPackages') {
     const ids = (input.targetIds ?? []).map(str).filter(Boolean)
     if (ids.length) target = { type: targetType, ids }
-    else errors.target = `Pick at least one ${targetType === 'packages' ? 'package' : 'sub-service'}.`
+    else errors.target = `Pick at least one ${TARGET_NOUN[targetType]}.`
   } else {
     errors.target = 'Choose what this discount applies to.'
   }
@@ -157,6 +162,44 @@ export function isPhotoUrl(v: string): boolean {
   } catch {
     return false
   }
+}
+
+/** A Space can also keep the starter photos, which are files on the site itself. */
+const isSpacePhoto = (v: string) => isPhotoUrl(v) || /^\/spaces\/[a-z-]+\.jpg$/.test(v)
+
+/** The four Spaces are fixed; the owner edits their texts, photos, Inclusions and Hourly price. */
+export function parseSpace(input: Input & { photos?: unknown[] }): Parsed<Omit<Space, 'slug' | 'name'>> {
+  const errors: Record<string, string> = {}
+  const summary = str(input.summary)
+  const description = str(input.description)
+  const photos = (input.photos ?? []).map(str)
+  const coverFocus = str(input.coverFocus) as CoverFocus
+  const hourlyPrice = parsePrice(input.hourlyPrice)
+  if (!summary) errors.summary = 'Write a short summary for the studio page.'
+  if (!description) errors.description = 'Write a description for the Space page.'
+  if (!hourlyPrice.ok) errors.hourlyPrice = hourlyPrice.errors.price
+  if (input.uploading) errors.photos = 'A photo is still uploading. Wait for it, then save again.'
+  else if (!photos.length) errors.photos = 'Add at least one photo.'
+  else if (!photos.every(isSpacePhoto)) errors.photos = 'One of the photos can’t be shown. Remove it and upload it again.'
+  if (!COVER_FOCUSES.includes(coverFocus)) errors.coverFocus = 'Choose which side to keep.'
+  if (Object.keys(errors).length || !hourlyPrice.ok) return { ok: false, errors }
+  return {
+    ok: true,
+    value: { summary, description, inclusions: lines(input.inclusions), hourlyPrice: hourlyPrice.value, photos, coverFocus },
+  }
+}
+
+export function parseStudioPackage(input: Input): Parsed<Omit<StudioPackage, 'id'>> {
+  const errors: Record<string, string> = {}
+  const space = str(input.space)
+  if (!isSpaceSlug(space)) errors.space = 'Choose one of the four Spaces.'
+  const name = requireName(input, errors)
+  const hours = /^\d+$/.test(str(input.hours)) ? Number(str(input.hours)) : 0
+  if (hours < MIN_HOURS || hours > MAX_HOURS) errors.hours = `Enter whole hours from ${MIN_HOURS} to ${MAX_HOURS}.`
+  const price = parsePrice(input.price)
+  if (!price.ok) Object.assign(errors, price.errors)
+  if (Object.keys(errors).length || !price.ok || !isSpaceSlug(space)) return { ok: false, errors }
+  return { ok: true, value: { space, name, hours, inclusions: lines(input.inclusions), price: price.value, visible: checked(input.visible) } }
 }
 
 /** The six Services are fixed; the owner edits their texts and cover photo. */

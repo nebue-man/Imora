@@ -11,6 +11,8 @@ const catalog = (price: number): Catalog => ({
     { id: 'retouch', service: 'post-production', name: 'Photo retouching', description: '', inclusions: [], price, repeatable: true, visible: true },
   ],
   packages: [],
+  spaces: [],
+  studioPackages: [],
   discounts: [],
 })
 const basket = (quantity: number, price = 2500) =>

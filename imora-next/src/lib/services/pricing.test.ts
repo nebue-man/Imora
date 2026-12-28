@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { formatLKR, packageSavings, priceFor } from './pricing.ts'
+import type { SpaceSlug } from '../spaces/types.ts'
 import type { Discount, Package, Priceable, SubService } from './types.ts'
 
 test('formatLKR shows the LKR label with thousands separators', () => {
@@ -147,4 +148,37 @@ test('a Discount on everything covers every Sub-service and Package, and still l
   const r = priceFor(signature, [blackFriday, bigger], TODAY)
   assert.equal(r.final, 210000)
   assert.equal(r.discount?.id, 'big')
+})
+
+const hour = (space: SpaceSlug, price: number): Priceable => ({ kind: 'spaceHour', space, price })
+const studioPkg = (id: string, space: SpaceSlug, price: number): Priceable => ({
+  kind: 'studioPackage', id, space, name: id, hours: 4, inclusions: [], price, visible: true,
+})
+
+test('a Discount on a Space covers its Hourly price and its Studio packages, and no other Space', () => {
+  const quiet = discount({ kind: 'percent', value: 10, target: { type: 'space', space: 'audio-studio' } })
+  assert.equal(priceFor(hour('audio-studio', 8000), [quiet], TODAY).final, 7200)
+  assert.equal(priceFor(studioPkg('album', 'audio-studio', 60000), [quiet], TODAY).final, 54000)
+  assert.equal(priceFor(hour('color-wall', 6000), [quiet], TODAY).final, 6000)
+  assert.equal(priceFor(asSub(sub('mixing', 'podcast', 20000)), [quiet], TODAY).final, 20000)
+})
+
+test('a Discount on chosen Studio packages leaves the Hourly price and other packages alone', () => {
+  const offer = discount({ kind: 'amount', value: 5000, target: { type: 'studioPackages', ids: ['half-day'] } })
+  assert.equal(priceFor(studioPkg('half-day', 'infinity-room', 45000), [offer], TODAY).final, 40000)
+  assert.equal(priceFor(studioPkg('full-day', 'infinity-room', 85000), [offer], TODAY).final, 85000)
+  assert.equal(priceFor(hour('infinity-room', 10000), [offer], TODAY).final, 10000)
+})
+
+test('a Discount on everything covers Spaces too, and one on a Service or a Package doesn’t', () => {
+  const sale = discount({ kind: 'percent', value: 20, target: { type: 'everything' } })
+  assert.equal(priceFor(hour('podcast-space', 12000), [sale], TODAY).final, 9600)
+  assert.equal(priceFor(studioPkg('episode', 'podcast-space', 28000), [sale], TODAY).final, 22400)
+
+  const others = [
+    discount({ kind: 'percent', value: 50, target: { type: 'service', service: 'podcast' } }),
+    discount({ kind: 'percent', value: 50, target: { type: 'packages', ids: ['episode'] } }),
+  ]
+  assert.equal(priceFor(hour('podcast-space', 12000), others, TODAY).final, 12000)
+  assert.equal(priceFor(studioPkg('episode', 'podcast-space', 28000), others, TODAY).final, 28000)
 })

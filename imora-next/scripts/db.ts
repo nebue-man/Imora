@@ -1,6 +1,7 @@
 // Developer commands for the database. Reads DATABASE_URL from .env.local.
 //
-//   npm run db:setup                    create/upgrade tables, then load the starter catalog if empty
+//   npm run db:setup                    create/upgrade tables, then load the starter catalog and the
+//                                       starter Spaces, each only if there are none
 //   npm run db:replace-catalog -- --yes wipe the catalog tables and load the starter catalog (live too)
 //   npm run db:password -- owner@x.com  create the Admin login, or reset its password (also unlocks it
 //                                       and signs out every device)
@@ -37,6 +38,20 @@ function starterInserts() {
   ]
 }
 
+/** The four Spaces and their Studio packages, only when there are none: the owner's edits are never overwritten. */
+async function addMissingSpaces() {
+  const [{ n }] = await db.select({ n: count() }).from(t.spaces)
+  if (n > 0) {
+    console.log('✓ Spaces already have data — left as they are.')
+    return
+  }
+  await runBatch([
+    db.insert(t.spaces).values(catalog.spaces.map((s, sort) => ({ ...s, sort }))),
+    db.insert(t.studioPackages).values(catalog.studioPackages),
+  ])
+  console.log(`✓ Loaded the starter Spaces: ${catalog.spaces.length}, with ${catalog.studioPackages.length} studio packages. (Placeholder prices — edit them in /admin.)`)
+}
+
 // neon-http runs a batch as one transaction: all of it happens, or none.
 type Query = Parameters<typeof db.batch>[0][number]
 async function runBatch(queries: Query[]) {
@@ -46,6 +61,7 @@ async function runBatch(queries: Query[]) {
 async function setup() {
   await migrate(db, { migrationsFolder: 'drizzle' })
   console.log('✓ Tables are up to date.')
+  await addMissingSpaces()
   const [{ n }] = await db.select({ n: count() }).from(t.services)
   if (n > 0) {
     console.log('✓ Catalog already has data — left as it is.')
@@ -59,7 +75,7 @@ async function setup() {
 }
 
 // Wipes every catalog table (Services, Sub-services, Packages, Discounts) and loads
-// the starter catalog. Admin logins and sessions are kept. One batch, so it either
+// the starter catalog. Spaces, Admin logins and sessions are kept, but Discounts on Spaces go too. One batch, so it either
 // all happens or none of it does. Live and local share the database: this changes
 // the live site at once.
 async function replaceCatalog() {
@@ -69,6 +85,7 @@ async function replaceCatalog() {
     process.exit(1)
   }
   await migrate(db, { migrationsFolder: 'drizzle' })
+  await addMissingSpaces()
   await runBatch([
     db.delete(t.packageItems),
     db.delete(t.packages),

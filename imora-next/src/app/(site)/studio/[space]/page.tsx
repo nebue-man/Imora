@@ -1,20 +1,26 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import SpacePageView from '@/components/studio/SpacePageView'
-import { findSpace, getSpaces } from '@/lib/spaces'
+import { getSpacePage, isSpaceSlug } from '@/lib/spaces'
+
+// Rendered on every request, so Admin edits and Discounts show up immediately.
+export const dynamic = 'force-dynamic'
 
 type Props = { params: Promise<{ space: string }> }
 
-export const generateStaticParams = () => getSpaces().map((s) => ({ space: s.slug }))
+async function load(params: Props['params']) {
+  const { space } = await params
+  return isSpaceSlug(space) ? getSpacePage(space) : null
+}
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const space = findSpace((await params).space)
-  if (!space) return {}
-  return { title: `${space.name} — studio hire & prices | Imora`, description: space.description }
+  const data = await load(params)
+  if (!data) return {}
+  return { title: `${data.space.name} — studio hire & prices | Imora`, description: data.space.description }
 }
 
 export default async function SpacePage({ params }: Props) {
-  const space = findSpace((await params).space)
-  if (!space) notFound()
-  return <SpacePageView space={space} />
+  const data = await load(params)
+  if (!data) notFound()
+  return <SpacePageView data={data} />
 }

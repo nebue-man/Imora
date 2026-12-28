@@ -1,27 +1,9 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import AddToBasket from '@/components/basket/AddToBasket'
-import { formatDay } from '@/lib/services/day'
-import { formatLKR, type PriceResult } from '@/lib/services/pricing'
-import type { Discount } from '@/lib/services/types'
+import { formatLKR } from '@/lib/services/pricing'
 import type { ServicePageData } from '@/lib/services'
-
-function describeDiscount(d: Discount): string {
-  const amount = d.kind === 'percent' ? `${d.value}% off` : `${formatLKR(d.value)} off`
-  const until = d.endsOn ? ` · until ${formatDay(d.endsOn)}` : ''
-  return `${amount}${until}`
-}
-
-function Price({ pricing }: { pricing: PriceResult }) {
-  if (!pricing.discount) return <span className="sp-price">{formatLKR(pricing.final)}</span>
-  return (
-    <span className="sp-price">
-      <s aria-label={`was ${formatLKR(pricing.original)}`}>{formatLKR(pricing.original)}</s>
-      {formatLKR(pricing.final)}
-      <em>{pricing.discount.name}</em>
-    </span>
-  )
-}
+import { Offers, Price } from './Pricing'
 
 export default function ServicePageView({ data }: { data: ServicePageData }) {
   const { service, subServices, packages, discounts } = data
@@ -38,18 +20,7 @@ export default function ServicePageView({ data }: { data: ServicePageData }) {
         </div>
       </section>
 
-      {discounts.length > 0 && (
-        <section className="sp-offers" aria-label="Current offers">
-          <div className="container">
-            {discounts.map((d) => (
-              <div className="sp-offer" key={d.id}>
-                <b>{d.name}</b>
-                <span>{describeDiscount(d)}</span>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
+      <Offers discounts={discounts} />
 
       {packages.length > 0 && (
         <section className="sp-section">

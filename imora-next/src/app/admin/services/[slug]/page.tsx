@@ -33,7 +33,7 @@ export default async function ServiceAdminPage({
     <>
       <AdminBar email={admin.email} />
       <main className="ad-main">
-        <p><Link href="/admin" className="ad-back">← All services</Link></p>
+        <p><Link href="/admin" className="ad-back">← Services &amp; Spaces</Link></p>
         <h1>{service.name}</h1>
         {saved && <p className="ad-note" role="status">Saved. It’s live on the site now.</p>}
         <p><a href={`/photography/${slug}`} target="_blank" rel="noopener" className="ad-link">Open the {service.name} page ↗</a></p>

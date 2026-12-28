@@ -66,6 +66,8 @@ const catalog: Catalog = {
   packages: [
     { id: 'signature', service: 'photography', name: 'Signature', description: '', items: [], inclusions: [], price: 420000, visible: true },
   ],
+  spaces: [],
+  studioPackages: [],
   discounts: [
     { id: 'eb', name: 'Early-bird', kind: 'percent', value: 10, target: { type: 'packages', ids: ['signature'] }, endsOn: '2027-03-31', visible: true },
   ],

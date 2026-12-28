@@ -1,7 +1,7 @@
 'use client'
 import { useState } from 'react'
-import { upload } from '@vercel/blob/client'
 import { FieldError } from './ActionForm'
+import { PHOTO_TYPES, uploadPhoto } from './upload'
 
 /** Pick a photo; it uploads straight to Vercel Blob and the form keeps its link. */
 export function ImageField({ name, label, initial, removable = false }: {
@@ -19,9 +19,7 @@ export function ImageField({ name, label, initial, removable = false }: {
     setStatus('uploading')
     setError('')
     try {
-      const safeName = file.name.toLowerCase().replace(/[^a-z0-9.]+/g, '-')
-      const blob = await upload(`imora/${safeName}`, file, { access: 'public', handleUploadUrl: '/api/admin/upload' })
-      setUrl(blob.url)
+      setUrl(await uploadPhoto(file))
       setStatus('idle')
     } catch (err) {
       setStatus('error')
@@ -44,7 +42,7 @@ export function ImageField({ name, label, initial, removable = false }: {
       <div className="ad-row">
         <label className="ad-btn">
           {status === 'uploading' ? 'Uploading…' : url ? 'Replace photo' : 'Upload photo'}
-          <input type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={onPick} hidden disabled={status === 'uploading'} />
+          <input type="file" accept={PHOTO_TYPES} onChange={onPick} hidden disabled={status === 'uploading'} />
         </label>
         {url && removable && (
           <button type="button" className="ad-btn ad-btn-quiet" onClick={() => setUrl('')}>Remove photo</button>

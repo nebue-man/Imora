@@ -4,8 +4,9 @@ import { sql } from 'drizzle-orm'
 import { db } from '../db/client.ts'
 import * as t from '../db/schema.ts'
 import { clearTables, useTestDatabase } from '../db/testing.ts'
+import { loadCatalog } from '../services/repo.ts'
 import type { Discount, DiscountTarget } from '../services/types.ts'
-import { deleteItem, hiddenByDeleting, savePackage, saveDiscount, saveSubService, setVisible } from './catalog.ts'
+import { deleteItem, hiddenByDeleting, savePackage, saveDiscount, saveSpace, saveStudioPackage, saveSubService, setVisible } from './catalog.ts'
 
 const extraHour = { service: 'photography' as const, name: 'Extra hour', description: '', inclusions: [], price: 5000, repeatable: true, visible: true }
 const album = { ...extraHour, name: 'Album', price: 20000 }
@@ -127,4 +128,54 @@ test('the Delete question names only the visible Discounts that would be left wi
   assert.deepEqual(hiddenByDeleting(c, 'subService', 'b'), [])
   // One in a Package can't be deleted, so nothing gets hidden.
   assert.deepEqual(hiddenByDeleting({ ...c, packages: [{ id: 'p', ...pkg(['a']) }] }, 'subService', 'a'), [])
+})
+
+const audioStudio = { summary: 'Quiet', description: 'A treated Space.', photos: ['/spaces/audio-studio.jpg'], coverFocus: 'center' as const, inclusions: ['Wi-Fi'], hourlyPrice: 8000 }
+const session = { space: 'audio-studio' as const, name: 'Voice session', hours: 2, inclusions: ['Microphone'], price: 18000, visible: true }
+const addSpace = () => db().insert(t.spaces).values({ slug: 'audio-studio', name: 'Audio Studio', ...audioStudio })
+const studioPackages = async () => (await loadCatalog()).studioPackages
+const addSession = async (value = session) => {
+  assert.equal(await saveStudioPackage(null, value), null)
+  return (await studioPackages()).find((p) => p.name === value.name)!.id
+}
+
+test('saving a Space changes what is in it, but not its name or address', async () => {
+  await addSpace()
+  const changed = { ...audioStudio, hourlyPrice: 9000, photos: ['https://x.public.blob.vercel-storage.com/a.jpg', ...audioStudio.photos], coverFocus: 'left' as const }
+  assert.equal(await saveSpace('audio-studio', changed), null)
+  assert.deepEqual((await loadCatalog()).spaces, [{ slug: 'audio-studio', name: 'Audio Studio', ...changed }])
+})
+
+test('saving a Space that isn’t in the database says so', async () => {
+  assert.match((await saveSpace('color-wall', audioStudio))?.error ?? '', /set up/)
+})
+
+test('Studio packages are saved, changed and listed shortest first', async () => {
+  await addSpace()
+  await addSession({ ...session, name: 'Album day', hours: 8, price: 60000 })
+  const id = await addSession()
+  assert.equal(await saveStudioPackage(id, { ...session, price: 19000 }), null)
+  assert.deepEqual((await studioPackages()).map((p) => [p.name, p.price]), [['Voice session', 19000], ['Album day', 60000]])
+})
+
+test('a Studio package can be hidden and deleted, and saving a deleted one says so', async () => {
+  await addSpace()
+  const id = await addSession()
+  assert.deepEqual(await setVisible('studioPackage', id, false), {})
+  assert.equal((await studioPackages())[0].visible, false)
+  assert.deepEqual(await deleteItem('studioPackage', id), {})
+  assert.match((await saveStudioPackage(id, session))?.error ?? '', /deleted in the meantime/)
+  assert.deepEqual(await studioPackages(), [])
+})
+
+test('deleting a Studio package takes it out of its Discounts, and hides one left with nothing', async () => {
+  await addSpace()
+  const [a, b] = [await addSession(), await addSession({ ...session, name: 'Album day' })]
+  await addSale({ type: 'studioPackages', ids: [a, b] })
+  await deleteItem('studioPackage', a)
+  assert.deepEqual((await discounts()).map((d) => [d.target, d.visible]), [[{ type: 'studioPackages', ids: [b] }, true]])
+  assert.deepEqual(hiddenByDeleting(await loadCatalog(), 'studioPackage', b), ['New Year Sale'])
+  await deleteItem('studioPackage', b)
+  assert.deepEqual((await discounts()).map((d) => [d.target, d.visible]), [[{ type: 'studioPackages', ids: [] }, false]])
+  assert.match((await saveDiscount(null, sale({ type: 'studioPackages', ids: [a] })))?.errors?.target ?? '', /no longer exists/)
 })

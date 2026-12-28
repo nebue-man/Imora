@@ -3,7 +3,7 @@ import { requireAdmin } from '@/lib/admin/session'
 import { loadCatalog } from '@/lib/services/repo'
 import { formatLKR, isActive } from '@/lib/services/pricing'
 import { todayInColombo } from '@/lib/services/day'
-import type { Catalog, Discount } from '@/lib/services/types'
+import { TARGET_NOUN, type Catalog, type Discount } from '@/lib/services/types'
 import { AdminBar } from '@/components/admin/AdminBar'
 import { RowActions } from '@/components/admin/RowActions'
 
@@ -13,8 +13,8 @@ function describe(d: Discount, c: Catalog) {
   const on =
     t.type === 'everything' ? 'everything'
     : t.type === 'service' ? `all of ${c.services.find((s) => s.slug === t.service)?.name ?? t.service}`
-    : t.type === 'subServices' ? `${t.ids.length} sub-service${t.ids.length === 1 ? '' : 's'}`
-    : `${t.ids.length} package${t.ids.length === 1 ? '' : 's'}`
+    : t.type === 'space' ? `all of the ${c.spaces.find((s) => s.slug === t.space)?.name ?? t.space}`
+    : `${t.ids.length} ${TARGET_NOUN[t.type]}${t.ids.length === 1 ? '' : 's'}`
   const when = d.startsOn && d.endsOn ? `${d.startsOn} to ${d.endsOn}` : d.startsOn ? `from ${d.startsOn}` : d.endsOn ? `until ${d.endsOn}` : 'no end date'
   return `${off} ${on} · ${when}`
 }
@@ -28,7 +28,7 @@ export default async function DiscountsAdminPage({ searchParams }: { searchParam
     <>
       <AdminBar email={admin.email} />
       <main className="ad-main">
-        <p><Link href="/admin" className="ad-back">← All services</Link></p>
+        <p><Link href="/admin" className="ad-back">← Services &amp; Spaces</Link></p>
         <div className="ad-section-head">
           <h1>Discounts</h1>
           <Link href="/admin/discounts/new" className="ad-btn ad-btn-primary">+ Add discount</Link>

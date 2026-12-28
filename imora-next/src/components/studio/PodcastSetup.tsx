@@ -9,7 +9,7 @@ export default function PodcastSetup() {
             <div>
               <h2>Three camera angles.</h2>
             </div>
-            <p>Both packages come with three cameras, each recording its own feed. You take all the raw
+            <p>Three cameras, each recording its own feed. You take all the raw
                footage with you.</p>
           </div>
           <div className="setup-grid">

@@ -6,10 +6,11 @@ import { eq } from 'drizzle-orm'
 import { db } from '@/lib/db/client'
 import * as t from '@/lib/db/schema'
 import { isServiceSlug } from '@/lib/services'
+import { isSpaceSlug } from '@/lib/spaces/types'
 import * as catalog from './catalog'
 import type { ItemKind } from './catalog'
 import { logIn, logOut, requireAdmin } from './session'
-import { isPhotoUrl, parseDiscount, parsePackage, parseService, parseSubService } from './validate'
+import { isPhotoUrl, parseDiscount, parsePackage, parseService, parseSpace, parseStudioPackage, parseSubService } from './validate'
 
 /** errors: per field. error: one problem with the whole form. message: success note. */
 export type FormState = { errors?: Record<string, string>; error?: string; message?: string } | undefined
@@ -81,6 +82,32 @@ export async function savePackage(id: string | null, _prev: FormState, fd: FormD
   redirect(`/admin/services/${parsed.value.service}?saved=1`)
 }
 
+// ── Spaces (the four are fixed; what is in them is editable) ────────────
+
+export async function saveSpace(slug: string, _prev: FormState, fd: FormData): Promise<FormState> {
+  await requireAdmin()
+  if (!isSpaceSlug(slug)) return { error: 'Unknown Space.' }
+  const f = field(fd)
+  const parsed = parseSpace({
+    summary: f('summary'), description: f('description'), inclusions: f('inclusions'), hourlyPrice: f('hourlyPrice'),
+    photos: fd.getAll('photos'), coverFocus: f('coverFocus'), uploading: f('uploading'),
+  })
+  if (!parsed.ok) return { errors: parsed.errors }
+  return (await catalog.saveSpace(slug, parsed.value)) ?? { message: 'Saved. It’s live on the site now.' }
+}
+
+export async function saveStudioPackage(id: string | null, _prev: FormState, fd: FormData): Promise<FormState> {
+  await requireAdmin()
+  const f = field(fd)
+  const parsed = parseStudioPackage({
+    space: f('space'), name: f('name'), hours: f('hours'), inclusions: f('inclusions'), price: f('price'), visible: f('visible'),
+  })
+  if (!parsed.ok) return { errors: parsed.errors }
+  const problem = await catalog.saveStudioPackage(id, parsed.value)
+  if (problem) return problem
+  redirect(`/admin/spaces/${parsed.value.space}?saved=1`)
+}
+
 // ── Discounts ────────────────────────────────────────────────────────────
 
 export async function saveDiscount(id: string | null, _prev: FormState, fd: FormData): Promise<FormState> {
@@ -88,7 +115,7 @@ export async function saveDiscount(id: string | null, _prev: FormState, fd: Form
   const f = field(fd)
   const targetType = f('targetType')
   const parsed = parseDiscount({
-    name: f('name'), kind: f('kind'), value: f('value'), targetType, targetService: f('targetService'),
+    name: f('name'), kind: f('kind'), value: f('value'), targetType, targetService: f('targetService'), targetSpace: f('targetSpace'),
     targetIds: fd.getAll(`targetIds-${targetType}`).map(String),
     startsOn: f('startsOn'), endsOn: f('endsOn'), visible: f('visible'),
   })

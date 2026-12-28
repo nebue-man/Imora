@@ -5,7 +5,7 @@ import { basketReducer, resolveBasket, type BasketAction, type BasketLine, type 
 import { todayInColombo } from '@/lib/services/day'
 import type { Catalog } from '@/lib/services/types'
 
-const EMPTY: Catalog = { services: [], subServices: [], packages: [], discounts: [] }
+const EMPTY: Catalog = { services: [], subServices: [], packages: [], spaces: [], studioPackages: [], discounts: [] }
 const STORAGE_KEY = 'imora-basket-v1'
 
 function parse(raw: string | null): BasketLine[] {

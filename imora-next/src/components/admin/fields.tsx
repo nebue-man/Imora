@@ -43,11 +43,11 @@ export function Checkbox({ name, label, defaultChecked, hint }: {
   )
 }
 
-export function PriceField({ defaultValue }: { defaultValue?: number }) {
+export function PriceField({ name = 'price', label = 'Price (LKR, tax included)', defaultValue }: { name?: string; label?: string; defaultValue?: number }) {
   return (
     <TextField
-      name="price"
-      label="Price (LKR, tax included)"
+      name={name}
+      label={label}
       inputMode="numeric"
       defaultValue={defaultValue ? defaultValue.toLocaleString('en-US') : ''}
       hint="Whole rupees, e.g. 25,000"

@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { requireAdmin } from '@/lib/admin/session'
 import { loadCatalog } from '@/lib/services/repo'
+import { formatLKR } from '@/lib/services/pricing'
 import { AdminBar } from '@/components/admin/AdminBar'
 
 export default async function AdminHome() {
@@ -21,6 +22,21 @@ export default async function AdminHome() {
                 <Link href={`/admin/services/${s.slug}`} className="ad-card">
                   <strong>{s.name}</strong>
                   <span>{pkgs.length} package{pkgs.length === 1 ? '' : 's'} · {subs.length} sub-service{subs.length === 1 ? '' : 's'}</span>
+                </Link>
+              </li>
+            )
+          })}
+        </ul>
+        <h2>Spaces</h2>
+        <p className="ad-hint">Pick a Space to edit its page, photos, hourly price and studio packages.</p>
+        <ul className="ad-cards">
+          {c.spaces.map((s) => {
+            const pkgs = c.studioPackages.filter((x) => x.space === s.slug)
+            return (
+              <li key={s.slug}>
+                <Link href={`/admin/spaces/${s.slug}`} className="ad-card">
+                  <strong>{s.name}</strong>
+                  <span>{formatLKR(s.hourlyPrice)} per hour · {pkgs.length} studio package{pkgs.length === 1 ? '' : 's'}</span>
                 </Link>
               </li>
             )

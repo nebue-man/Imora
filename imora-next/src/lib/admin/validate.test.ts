@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { isPhotoUrl, parseDiscount, parsePackage, parsePrice, parseRewardLevel, parseService, parseSubService } from './validate.ts'
+import { isPhotoUrl, parseDiscount, parsePackage, parsePrice, parseRewardLevel, parseService, parseSpace, parseStudioPackage, parseSubService } from './validate.ts'
 
 test('parsePrice accepts whole LKR amounts above zero, with or without commas', () => {
   assert.deepEqual(parsePrice('185000'), { ok: true, value: 185000 })
@@ -101,4 +101,68 @@ test('a Reward level needs whole Points, a percentage from 1 to 100 and a maximu
   assert.ok(!bad.ok)
   assert.deepEqual(Object.keys(bad.errors).sort(), ['maxOff', 'percent', 'points'])
   assert.equal(parseRewardLevel({ points: '1.5', percent: '15', maxOff: '100' }).ok, false)
+})
+
+const blob = 'https://x.public.blob.vercel-storage.com/a.jpg'
+const spaceForm = {
+  summary: ' Short ', description: 'Long text', inclusions: 'Wi-Fi\n\n Lighting ', hourlyPrice: '12,000',
+  photos: ['/spaces/podcast-space.jpg', blob], coverFocus: 'right',
+}
+
+test('a Space needs its texts, an Hourly price and at least one photo', () => {
+  assert.deepEqual(parseSpace(spaceForm), {
+    ok: true,
+    value: {
+      summary: 'Short', description: 'Long text', inclusions: ['Wi-Fi', 'Lighting'], hourlyPrice: 12000,
+      photos: ['/spaces/podcast-space.jpg', blob], coverFocus: 'right',
+    },
+  })
+  const bad = parseSpace({ summary: '', description: ' ', inclusions: '', hourlyPrice: '0', photos: [], coverFocus: 'up' })
+  assert.ok(!bad.ok)
+  assert.deepEqual(Object.keys(bad.errors).sort(), ['coverFocus', 'description', 'hourlyPrice', 'photos', 'summary'])
+})
+
+test('a Space only takes photos the site can display', () => {
+  for (const url of ['https://evil.example.com/a.jpg', 'javascript:alert(1)', '/spaces/../admin', '//evil.example.com/a.jpg', '']) {
+    const r = parseSpace({ ...spaceForm, photos: [blob, url] })
+    assert.ok(!r.ok && r.errors.photos, `"${url}" should be rejected`)
+  }
+})
+
+test('a Space can’t be saved while a photo is still uploading, so the photo isn’t lost', () => {
+  const r = parseSpace({ ...spaceForm, uploading: '1' })
+  assert.ok(!r.ok)
+  assert.match(r.errors.photos, /still uploading/)
+})
+
+test('a Studio package needs a Space, a name, a price and whole hours from 2 to 12', () => {
+  const form = { space: 'color-wall', name: ' Half day ', hours: '4', inclusions: '2 wall colours', price: '28,000', visible: 'on' }
+  assert.deepEqual(parseStudioPackage(form), {
+    ok: true,
+    value: { space: 'color-wall', name: 'Half day', hours: 4, inclusions: ['2 wall colours'], price: 28000, visible: true },
+  })
+  for (const hours of ['2', '12']) assert.equal(parseStudioPackage({ ...form, hours }).ok, true, hours)
+  for (const hours of ['', '1', '13', '2.5', 'four']) {
+    const r = parseStudioPackage({ ...form, hours })
+    assert.ok(!r.ok && r.errors.hours, `"${hours}" should be rejected`)
+  }
+  const bad = parseStudioPackage({ space: 'ballroom', name: '', hours: '4', price: '' })
+  assert.ok(!bad.ok)
+  assert.deepEqual(Object.keys(bad.errors).sort(), ['name', 'price', 'space'])
+})
+
+test('a Discount can apply to a whole Space or to chosen Studio packages', () => {
+  const base = { name: 'Quiet week', kind: 'percent', value: '10', visible: 'on' }
+  const space = parseDiscount({ ...base, targetType: 'space', targetSpace: 'audio-studio' })
+  assert.ok(space.ok)
+  assert.deepEqual(space.value.target, { type: 'space', space: 'audio-studio' })
+  const picked = parseDiscount({ ...base, targetType: 'studioPackages', targetIds: ['aud-album'] })
+  assert.ok(picked.ok)
+  assert.deepEqual(picked.value.target, { type: 'studioPackages', ids: ['aud-album'] })
+
+  const noSpace = parseDiscount({ ...base, targetType: 'space', targetSpace: 'photography' })
+  assert.ok(!noSpace.ok && noSpace.errors.target)
+  const none = parseDiscount({ ...base, targetType: 'studioPackages', targetIds: [] })
+  assert.ok(!none.ok)
+  assert.match(none.errors.target, /studio package/)
 })
