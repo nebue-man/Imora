@@ -29,6 +29,21 @@ export function TextArea({ name, label, defaultValue, hint, rows = 4 }: {
   )
 }
 
+export function SelectField({ name, label, defaultValue, options, hint }: {
+  name: string; label: string; defaultValue?: string | number; options: { value: string | number; label: string }[]; hint?: string
+}) {
+  return (
+    <label className="ad-field">
+      <span className="ad-label">{label}</span>
+      <select name={name} defaultValue={defaultValue}>
+        {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+      </select>
+      {hint && <span className="ad-hint">{hint}</span>}
+      <FieldError name={name} />
+    </label>
+  )
+}
+
 export function Checkbox({ name, label, defaultChecked, hint }: {
   name: string; label: string; defaultChecked?: boolean; hint?: string
 }) {

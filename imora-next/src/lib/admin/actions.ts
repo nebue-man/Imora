@@ -3,6 +3,8 @@
 // server actions are public endpoints, so the page guard alone isn't enough.
 import { redirect } from 'next/navigation'
 import { eq } from 'drizzle-orm'
+import { studioHours } from '@/lib/calendar/db'
+import { longestHire } from '@/lib/calendar/rules'
 import { db } from '@/lib/db/client'
 import * as t from '@/lib/db/schema'
 import { isServiceSlug } from '@/lib/services'
@@ -99,9 +101,10 @@ export async function saveSpace(slug: string, _prev: FormState, fd: FormData): P
 export async function saveStudioPackage(id: string | null, _prev: FormState, fd: FormData): Promise<FormState> {
   await requireAdmin()
   const f = field(fd)
+  const longest = longestHire(await studioHours())
   const parsed = parseStudioPackage({
     space: f('space'), name: f('name'), hours: f('hours'), inclusions: f('inclusions'), price: f('price'), visible: f('visible'),
-  })
+  }, longest)
   if (!parsed.ok) return { errors: parsed.errors }
   const problem = await catalog.saveStudioPackage(id, parsed.value)
   if (problem) return problem

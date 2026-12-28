@@ -1,9 +1,10 @@
 // Database tables (Neon Postgres via Drizzle). Mirrors src/lib/services/types.ts.
 // Relative imports with .ts so the setup scripts can run under plain Node.
 import { sql } from 'drizzle-orm'
-import { bigint, boolean, index, integer, jsonb, pgTable, primaryKey, serial, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
+import { bigint, boolean, check, date, index, integer, jsonb, pgTable, primaryKey, serial, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
 import type { BookingItem } from '../bookings/record.ts'
 import type { BookingSource, BookingState } from '../bookings/rules.ts'
+import type { SlotState } from '../calendar/rules.ts'
 import type { PickedReward } from '../rewards/rules.ts'
 import type { DiscountTarget, ServiceSlug } from '../services/types.ts'
 import type { CoverFocus, SpaceSlug } from '../spaces/types.ts'
@@ -76,6 +77,42 @@ export const studioPackages = pgTable('studio_packages', {
   price: integer('price').notNull(),
   visible: boolean('visible').notNull().default(true),
 })
+
+// ── Studio calendar (docs/adr/0003) ────────────────────────────────────────
+
+/** One row, for all four Spaces. The migration puts it there. */
+export const openingHours = pgTable(
+  'opening_hours',
+  { id: integer('id').primaryKey().default(1), opens: integer('opens').notNull(), closes: integer('closes').notNull() },
+  (t) => [check('opening_hours_one_row', sql`${t.id} = 1`)],
+)
+
+export const closedDays = pgTable('closed_days', {
+  day: date('day', { mode: 'string' }).primaryKey(),
+  note: text('note').notNull().default(''),
+})
+
+/**
+ * Taken time in a Space. Two constraints, written by hand in drizzle/0006_calendar.sql
+ * because Drizzle can't express them, stop two Slots from overlapping and keep the gap
+ * between customers. Every state except 'blocked' counts as a customer's.
+ */
+export const slots = pgTable(
+  'slots',
+  {
+    id: serial('id').primaryKey(),
+    space: text('space').$type<SpaceSlug>().notNull().references(() => spaces.slug),
+    day: date('day', { mode: 'string' }).notNull(),
+    startHour: integer('start_hour').notNull(),
+    /** The hour it ends, not included. */
+    endHour: integer('end_hour').notNull(),
+    state: text('state').$type<SlotState>().notNull(),
+    customerName: text('customer_name').notNull().default(''),
+    phone: text('phone'),
+    note: text('note').notNull().default(''),
+  },
+  (t) => [check('slots_hours', sql`${t.startHour} >= 0 and ${t.endHour} > ${t.startHour} and ${t.endHour} <= 24`)],
+)
 
 export const discounts = pgTable('discounts', {
   id: text('id').primaryKey(),

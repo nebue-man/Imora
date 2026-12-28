@@ -1,5 +1,7 @@
 // The studio's four Spaces with today's prices, loaded live from the database
 // (services/repo.ts). See docs/studio-spaces-plan.md. Vocabulary follows /GLOSSARY.md.
+import { studioHours } from '../calendar/db.ts'
+import { openingText } from '../calendar/rules.ts'
 import { discountLabel } from '../services/basket.ts'
 import { todayInColombo } from '../services/day.ts'
 import { formatLKR, isActive, priceFor, type PriceResult } from '../services/pricing.ts'
@@ -21,6 +23,8 @@ export interface PricedStudioPackage extends StudioPackage {
 export interface SpacePageData {
   space: PricedSpace
   packages: PricedStudioPackage[]
+  /** When the studio is open, as a sentence. */
+  opening: string
   /** Active Discounts that touch something on this page. */
   discounts: Discount[]
 }
@@ -36,7 +40,7 @@ export async function getSpaces(today: Day = todayInColombo()): Promise<PricedSp
 }
 
 export async function getSpacePage(slug: SpaceSlug, today: Day = todayInColombo()): Promise<SpacePageData | null> {
-  const catalog = await loadCatalog()
+  const [catalog, studio] = await Promise.all([loadCatalog(), studioHours()])
   const found = catalog.spaces.find((s) => s.slug === slug)
   if (!found) return null
 
@@ -46,7 +50,7 @@ export async function getSpacePage(slug: SpaceSlug, today: Day = todayInColombo(
     .map((p) => ({ ...p, pricing: priceFor({ kind: 'studioPackage', ...p }, catalog.discounts, today) }))
 
   const used = new Set([space.hourly, ...packages.map((p) => p.pricing)].map((p) => p.discount?.id))
-  return { space, packages, discounts: catalog.discounts.filter((d) => isActive(d, today) && used.has(d.id)) }
+  return { space, packages, opening: openingText(studio, today), discounts: catalog.discounts.filter((d) => isActive(d, today) && used.has(d.id)) }
 }
 
 /** The WhatsApp message for asking about a Space, by the hour or as a Studio package. */

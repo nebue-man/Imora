@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { before, beforeEach, test } from 'node:test'
+import { closeDay, saveOpeningHours } from '../calendar/db.ts'
 import { db } from '../db/client.ts'
 import * as t from '../db/schema.ts'
 import { clearTables, useTestDatabase } from '../db/testing.ts'
@@ -45,6 +46,12 @@ test('a Discount shows on the Space it is for, with the reduced prices, and only
   assert.deepEqual((await page('color-wall')).discounts, [])
   assert.deepEqual((await getSpaces(TODAY)).map((s) => s.hourly.final), [10000, 7200, 12000, 6000])
   assert.equal((await getSpacePage('audio-studio', '2027-03-16'))!.space.hourly.final, 8000)
+})
+
+test('a Space page says when the studio is open, as set in the Admin', async () => {
+  await saveOpeningHours({ opens: 9, closes: 18 })
+  await closeDay({ day: '2027-04-14', note: '' })
+  assert.equal((await page('color-wall')).opening, 'Open every day, 9 am to 6 pm, except 14 Apr 2027.')
 })
 
 test('asking about a Space by the hour names it and its Hourly price', async () => {

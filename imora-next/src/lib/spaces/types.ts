@@ -8,9 +8,8 @@ export function isSpaceSlug(s: string): s is SpaceSlug {
   return (SPACE_SLUGS as readonly string[]).includes(s)
 }
 
-/** The shortest hire, and the longest: one opening day, 8 am to 8 pm (docs/studio-spaces-plan.md). */
+/** The shortest hire. The longest is one opening day (longestHire in calendar/rules.ts). */
 export const MIN_HOURS = 2
-export const MAX_HOURS = 12
 
 /** Which part of the cover photo to keep where it is cropped narrow. */
 export const COVER_FOCUSES = ['left', 'center', 'right'] as const

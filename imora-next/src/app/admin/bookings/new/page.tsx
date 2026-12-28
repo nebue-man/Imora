@@ -19,7 +19,7 @@ export default async function NewBookingPage({ searchParams }: { searchParams: P
       <main className="ad-main">
         <p><Link href={member ? `/admin/members/${member.id}` : '/admin/bookings'} className="ad-back">← {member ? member.name : 'Bookings'}</Link></p>
         <h1>Add a Booking by hand</h1>
-        <p className="ad-hint">For Studio Hire and work agreed in a WhatsApp chat. It starts as Requested, like any other Booking.</p>
+        <p className="ad-hint">For Studio Hire and work agreed in a WhatsApp chat. It starts as Requested, like any other Booking. A Booking doesn’t keep the time: for Studio Hire, also add it to the <Link href="/admin/calendar" className="ad-link">Calendar</Link>.</p>
         {member && <p className="ad-note">For {member.name} ({displayPhone(member.phone)}).</p>}
         <ActionForm action={addBookingByHand} submitLabel="Add Booking">
           {member && <input type="hidden" name="memberId" value={member.id} />}

@@ -2,7 +2,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { waHref } from '@/lib/constants'
 import { Offers, Price } from '@/components/services/Pricing'
-import { COVER_POSITION, spaceEnquiry, type SpacePageData, type SpaceSlug } from '@/lib/spaces'
+import { COVER_POSITION, MIN_HOURS, spaceEnquiry, type SpacePageData, type SpaceSlug } from '@/lib/spaces'
 import PodcastSetup from './PodcastSetup'
 import SpaceViewerLazy from './SpaceViewerLazy'
 import StudioCta from './StudioCta'
@@ -22,7 +22,7 @@ function AskLink({ href, about }: { href: string; about: string }) {
 }
 
 export default function SpacePageView({ data }: { data: SpacePageData }) {
-  const { space, packages, discounts } = data
+  const { space, packages, opening, discounts } = data
   const [cover, ...photos] = space.photos
   const runByUs = RUN_BY_US[space.slug]
 
@@ -44,7 +44,7 @@ export default function SpacePageView({ data }: { data: SpacePageData }) {
         <div className="container">
           <div className="sp-head">
             <h2>Hire it</h2>
-            <p>Open every day, 8 am to 8 pm. The shortest hire is 2 hours.</p>
+            <p>{opening} The shortest hire is {MIN_HOURS} hours.</p>
           </div>
           <div className="sp-packages">
             <article className="sp-package">

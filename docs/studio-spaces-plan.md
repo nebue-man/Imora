@@ -56,4 +56,12 @@ Placeholders, until the owner sets the real ones:
 
 Stage 2 needs migration 0005 (`npm run db:setup`, which also loads the starter Spaces) on a database **before** its code is deployed there: every page that reads the Catalog, not only `/studio`, now reads the new tables. Done on the preview database 2026-12-28; the live one is still to do.
 
+Stage 3 needs migration 0006 in the same way. It adds the Postgres extension `btree_gist`, which the two constraints that stop clashing Slots need. The gap is between customers only: blocked time can touch a customer's Slot, so the owner blocks clearing-up time too if a shoot needs it. The limits of 24 hours and 90 days are for visitors, not for the owner. Until stage 4, a phone booking in the calendar isn't linked to a Booking.
+
+For stage 4:
+- The constraints can't look at the clock, so a Hold that ran out still blocks its time until its row is deleted. Delete those in the same transaction that takes the new Hold.
+- The Booking needs its own copy of the Space, day and hours, because it can still be Confirmed after its Slot was freed.
+- The messages from `saveSlot` name the customer who has the time. They are for the Admin; visitors must never see them.
+- The database doesn't check opening hours or closed days, so a day closed at the same moment as a Hold is taken only shows up in the list on the Opening hours page.
+
 Until stage 4 the Space pages use an "Ask on WhatsApp" button. Testing uses the preview database only. **`dev` must not go to `main` while the prices are placeholders**, and the live site changes only when the owner approves the launch.

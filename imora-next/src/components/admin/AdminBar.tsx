@@ -8,6 +8,7 @@ export function AdminBar({ email }: { email: string }) {
       <Link href="/admin" className="ad-brand">Imora Admin</Link>
       <nav className="ad-nav">
         <Link href="/admin/bookings">Bookings</Link>
+        <Link href="/admin/calendar">Calendar</Link>
         <Link href="/admin/members">Members</Link>
         <Link href="/admin">Services &amp; Spaces</Link>
         <Link href="/admin/discounts">Discounts</Link>

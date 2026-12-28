@@ -43,6 +43,13 @@
       "when": 1798427559371,
       "tag": "0005_spaces",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798450575537,
+      "tag": "0006_calendar",
+      "breakpoints": true
     }
   ]
 }

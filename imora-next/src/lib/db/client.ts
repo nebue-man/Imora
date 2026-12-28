@@ -17,6 +17,11 @@ export const isUniqueViolation = (e: unknown) => errorCode(e) === '23505'
 /** True when Postgres refuses a delete because something else still uses the row (23001 from version 18 on). */
 export const isStillUsed = (e: unknown) => ['23503', '23001'].includes(errorCode(e) ?? '')
 
+/** True when Postgres refuses a Slot because the time is taken (an exclusion constraint). */
+export const isOverlap = (e: unknown) => errorCode(e) === '23P01'
+
+export const isDeadlock = (e: unknown) => errorCode(e) === '40P01'
+
 /** For text a person typed that goes into a LIKE pattern. */
 export const escapeLike = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`)
 

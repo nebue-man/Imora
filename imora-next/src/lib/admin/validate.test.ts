@@ -135,18 +135,19 @@ test('a Space can’t be saved while a photo is still uploading, so the photo is
   assert.match(r.errors.photos, /still uploading/)
 })
 
-test('a Studio package needs a Space, a name, a price and whole hours from 2 to 12', () => {
+test('a Studio package needs a Space, a name, a price and whole hours from 2 to one opening day', () => {
   const form = { space: 'color-wall', name: ' Half day ', hours: '4', inclusions: '2 wall colours', price: '28,000', visible: 'on' }
-  assert.deepEqual(parseStudioPackage(form), {
+  assert.deepEqual(parseStudioPackage(form, 12), {
     ok: true,
     value: { space: 'color-wall', name: 'Half day', hours: 4, inclusions: ['2 wall colours'], price: 28000, visible: true },
   })
-  for (const hours of ['2', '12']) assert.equal(parseStudioPackage({ ...form, hours }).ok, true, hours)
+  for (const hours of ['2', '12']) assert.equal(parseStudioPackage({ ...form, hours }, 12).ok, true, hours)
+  assert.equal(parseStudioPackage({ ...form, hours: '12' }, 9).ok, false, 'longer than the studio is open')
   for (const hours of ['', '1', '13', '2.5', 'four']) {
-    const r = parseStudioPackage({ ...form, hours })
+    const r = parseStudioPackage({ ...form, hours }, 12)
     assert.ok(!r.ok && r.errors.hours, `"${hours}" should be rejected`)
   }
-  const bad = parseStudioPackage({ space: 'ballroom', name: '', hours: '4', price: '' })
+  const bad = parseStudioPackage({ space: 'ballroom', name: '', hours: '4', price: '' }, 12)
   assert.ok(!bad.ok)
   assert.deepEqual(Object.keys(bad.errors).sort(), ['name', 'price', 'space'])
 })

@@ -1,8 +1,9 @@
 // Checks what the shop owner types into Admin forms and turns it into clean
 // catalog values, with a plain-English message per bad field.
 import type { RewardLevel } from '../rewards/rules.ts'
+import { isDay } from '../services/day.ts'
 import { isServiceSlug, TARGET_NOUN, type Discount, type Package, type ServiceSlug, type SubService } from '../services/types.ts'
-import { COVER_FOCUSES, isSpaceSlug, MAX_HOURS, MIN_HOURS, type CoverFocus, type Space, type StudioPackage } from '../spaces/types.ts'
+import { COVER_FOCUSES, isSpaceSlug, MIN_HOURS, type CoverFocus, type Space, type StudioPackage } from '../spaces/types.ts'
 
 export type Parsed<T> = { ok: true; value: T } | { ok: false; errors: Record<string, string> }
 
@@ -11,7 +12,6 @@ type Input = Record<string, unknown>
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
 const checked = (v: unknown) => v === 'on' || v === 'true' || v === true
 const lines = (v: unknown) => str(v).split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
-const isDay = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`))
 
 /** Whole LKR above zero. Commas allowed ("185,000"). */
 export function parsePrice(raw: unknown): Parsed<number> {
@@ -189,13 +189,14 @@ export function parseSpace(input: Input & { photos?: unknown[] }): Parsed<Omit<S
   }
 }
 
-export function parseStudioPackage(input: Input): Parsed<Omit<StudioPackage, 'id'>> {
+/** `longest` is one opening day, in hours: the longest hire there is. */
+export function parseStudioPackage(input: Input, longest: number): Parsed<Omit<StudioPackage, 'id'>> {
   const errors: Record<string, string> = {}
   const space = str(input.space)
   if (!isSpaceSlug(space)) errors.space = 'Choose one of the four Spaces.'
   const name = requireName(input, errors)
   const hours = /^\d+$/.test(str(input.hours)) ? Number(str(input.hours)) : 0
-  if (hours < MIN_HOURS || hours > MAX_HOURS) errors.hours = `Enter whole hours from ${MIN_HOURS} to ${MAX_HOURS}.`
+  if (hours < MIN_HOURS || hours > longest) errors.hours = `Enter whole hours from ${MIN_HOURS} to ${longest}, the length of an opening day.`
   const price = parsePrice(input.price)
   if (!price.ok) Object.assign(errors, price.errors)
   if (Object.keys(errors).length || !price.ok || !isSpaceSlug(space)) return { ok: false, errors }

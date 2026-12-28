@@ -3,7 +3,9 @@ import { notFound } from 'next/navigation'
 import { requireAdmin } from '@/lib/admin/session'
 import { saveStudioPackage } from '@/lib/admin/actions'
 import { loadCatalog } from '@/lib/services/repo'
-import { MAX_HOURS, MIN_HOURS } from '@/lib/spaces/types'
+import { studioHours } from '@/lib/calendar/db'
+import { longestHire } from '@/lib/calendar/rules'
+import { MIN_HOURS } from '@/lib/spaces/types'
 import { AdminBar } from '@/components/admin/AdminBar'
 import { ActionForm } from '@/components/admin/ActionForm'
 import { Checkbox, PriceField, TextArea, TextField } from '@/components/admin/fields'
@@ -17,7 +19,7 @@ export default async function StudioPackageAdminPage({
 }) {
   const admin = await requireAdmin()
   const { id } = await params
-  const c = await loadCatalog()
+  const [c, studio] = await Promise.all([loadCatalog(), studioHours()])
   const existing = id === 'new' ? null : c.studioPackages.find((p) => p.id === id)
   if (id !== 'new' && !existing) notFound()
   const slug = existing?.space ?? (await searchParams).space
@@ -33,7 +35,7 @@ export default async function StudioPackageAdminPage({
         <ActionForm action={saveStudioPackage.bind(null, existing?.id ?? null)}>
           <input type="hidden" name="space" value={space.slug} />
           <TextField name="name" label="Name" defaultValue={existing?.name} hint="E.g. “Half day”." />
-          <TextField name="hours" label="Hours" inputMode="numeric" defaultValue={existing?.hours} hint={`Whole hours, from ${MIN_HOURS} to ${MAX_HOURS}.`} />
+          <TextField name="hours" label="Hours" inputMode="numeric" defaultValue={existing?.hours} hint={`Whole hours, from ${MIN_HOURS} to ${longestHire(studio)}, the length of an opening day.`} />
           <TextArea name="inclusions" label="What it adds" rows={4} defaultValue={existing?.inclusions.join('\n')} hint="One per line, on top of what comes with every hire." />
           <PriceField defaultValue={existing?.price} />
           <Checkbox name="visible" label="Visible on the site" defaultChecked={existing?.visible ?? true} />

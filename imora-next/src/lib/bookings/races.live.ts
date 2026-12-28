@@ -6,15 +6,12 @@ import assert from 'node:assert/strict'
 import { eq, like, sql } from 'drizzle-orm'
 import { db } from '../db/client.ts'
 import { bookings, members, pointsEntries } from '../db/schema.ts'
-import { addMember, book } from '../db/testing.ts'
+import { addMember, book, onlyOnPreview } from '../db/testing.ts'
 import { adjustPoints, applyRewardToBooking, pointsOf } from '../points/ledger.ts'
 import { rewardLevels } from '../rewards/db.ts'
 import { cancelBookingById, getBooking, markBookingDone } from './db.ts'
 
-const PREVIEW_HOST = 'ep-bitter-brook'
-if (!new URL(process.env.DATABASE_URL ?? 'none://').hostname.startsWith(PREVIEW_HOST)) {
-  throw new Error('test:live only runs on the preview database. Check DATABASE_URL in .env.development.local.')
-}
+onlyOnPreview()
 
 const ID = `live-test-${Date.now()}`
 const newBooking = () => book(ID)
