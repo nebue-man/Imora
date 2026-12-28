@@ -24,6 +24,7 @@ export default function PrivacyPage() {
         <li>Your Points history: what you earned, spent or let expire, and when.</li>
         <li>A record of each Booking you send us: the reference, your name and WhatsApp number, what you booked, the prices, any Reward you used and the total.</li>
         <li>Whether you ticked “Send me offers”. We only email offers if you did, and you can untick it on your account page at any time.</li>
+        <li>If you ask to join but don’t finish: only the email address you typed, with the link we sent to it.</li>
       </ul>
 
       <h2>What we keep if you book without an account</h2>
@@ -37,7 +38,7 @@ export default function PrivacyPage() {
       <p>Nothing here is deleted automatically yet. We keep Bookings as our business record, and you can ask us to remove yours (see “Your rights” below).</p>
 
       <h2>What we use it for</h2>
-      <p>To arrange the Bookings you send us, to run your account and your Points, to send the two emails the site needs (confirming your email address and resetting your password), and, only if you agreed, to tell you about offers. We don’t sell your details or share them for anyone else’s marketing.</p>
+      <p>To arrange the Bookings you send us, to run your account and your Points, to send the emails your account needs (confirming your email address, changing it, and resetting your password), and, only if you agreed, to tell you about offers. We don’t sell your details or share them for anyone else’s marketing.</p>
 
       <h2>Who else handles it</h2>
       <p>Our website is hosted by Vercel, our database by Neon, and emails are sent through Resend. They store or pass on your details only to provide those services to us.</p>

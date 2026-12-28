@@ -3,13 +3,10 @@ import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { APIError } from 'better-auth/api'
 import { nextCookies } from 'better-auth/next-js'
-import { headers } from 'next/headers'
-import { and, eq } from 'drizzle-orm'
 import { db } from '@/lib/db/client'
 import * as t from '@/lib/db/schema'
-import { confirmEmailText, resetPasswordText, sendEmail } from './email'
+import { approveEmailChangeText, confirmNewEmailText, resetPasswordText, sendEmail } from './email'
 import { PASSWORD_MAX, PASSWORD_MIN } from './join'
-import { normalizePhone } from './phone'
 import { releaseRewards } from '@/lib/points/ledger'
 import { ensureWelcomeReward } from './db'
 
@@ -30,8 +27,20 @@ function allowedHosts(): string[] {
   return hosts.filter((h): h is string => Boolean(h))
 }
 
-/** An unconfirmed sign-up older than this (the confirm link has expired) no longer holds its phone number. */
-const STALE_UNCONFIRMED_MS = 60 * 60 * 1000
+/** This site's address for a link in an email, from the request's Host if it is one of ours. */
+export function siteOrigin(h: Headers): string {
+  const host = h.get('host') ?? ''
+  const ours = allowedHosts().some((a) => (a.endsWith(':*') ? host.startsWith(a.slice(0, -1)) && /^\d+$/.test(host.slice(a.length - 1)) : host === a))
+  if (!ours) throw new Error(`Not one of this site's hosts: ${host}`)
+  return `${onVercel ? 'https' : 'http'}://${host}`
+}
+
+/** The same link, landing on /account with a note about how far the change of email is. */
+function landingOn(url: string, note: 'approved' | 'changed'): string {
+  const u = new URL(url)
+  u.searchParams.set('callbackURL', `/account?email=${note}`)
+  return u.href
+}
 
 function createAuth() {
   return betterAuth({
@@ -59,7 +68,14 @@ function createAuth() {
         phone: { type: 'string', required: true, unique: true, input: true },
         offers: { type: 'boolean', required: false, defaultValue: false, input: true },
       },
-      changeEmail: { enabled: true },
+      changeEmail: {
+        enabled: true,
+        // The current address has to approve first, so someone who only got into the
+        // account can't move it to an address of their own.
+        sendChangeEmailConfirmation: async ({ user, newEmail, url }) => {
+          await sendEmail(user.email, 'Approve the new email for your Imora account', approveEmailChangeText(user.name, newEmail, landingOn(url, 'approved')))
+        },
+      },
       deleteUser: {
         enabled: true,
         // Points history goes with the account (cascade); the Welcome fingerprints stay, by design.
@@ -73,32 +89,26 @@ function createAuth() {
     emailAndPassword: {
       enabled: true,
       requireEmailVerification: true,
-      autoSignIn: false,
+      // Joining is ours (joining.ts): the password is chosen after the email is confirmed, never before.
+      disableSignUp: true,
       minPasswordLength: PASSWORD_MIN,
       maxPasswordLength: PASSWORD_MAX,
       revokeSessionsOnPasswordReset: true,
-      // Joining again with an unconfirmed email: send the confirm link again, so the
-      // "we sent a link" message stays true. Confirmed Members get nothing (they can
-      // use "Forgot your password?"), so the form never reveals who has an account.
-      onExistingUserSignUp: async ({ user }, request) => {
-        if (!user.emailVerified) {
-          // The link is built from this request's host, so its headers must come along.
-          await auth().api.sendVerificationEmail({
-            body: { email: user.email, callbackURL: '/account?welcome=1' },
-            headers: request?.headers ?? (await headers()),
-          })
-        }
-      },
       sendResetPassword: async ({ user, url }) => {
         await sendEmail(user.email, 'Reset your Imora password', resetPasswordText(user.name, url))
       },
     },
+    // Only for the second step of changing an email: the link sent to the new address.
     emailVerification: {
-      sendOnSignUp: true,
-      sendOnSignIn: true,
-      autoSignInAfterVerification: true,
+      sendOnSignUp: false,
+      sendOnSignIn: false,
       sendVerificationEmail: async ({ user, url }) => {
-        await sendEmail(user.email, 'Confirm your email for Imora', confirmEmailText(user.name, url))
+        await sendEmail(user.email, 'Confirm your new email for Imora', confirmNewEmailText(user.name, landingOn(url, 'changed')))
+      },
+      // A link must never confirm an account whose password was set before: that is how
+      // someone could take over an account they prepared for another person's email.
+      beforeEmailVerification: async () => {
+        throw new APIError('FORBIDDEN', { message: 'This link no longer works. Join again to get a new one.' })
       },
       afterEmailVerification: async (user) => {
         const member = user as typeof user & { phone: string }
@@ -113,25 +123,6 @@ function createAuth() {
     },
     databaseHooks: {
       user: {
-        create: {
-          // Every sign-up path stores the phone in one form, and one phone means one Member.
-          before: async (user) => {
-            const phone = normalizePhone(String(user.phone ?? ''))
-            if (!phone) throw new APIError('BAD_REQUEST', { message: 'Enter a phone number like 077 123 4567.' })
-            const [taken] = await db()
-              .select({ id: t.members.id, emailVerified: t.members.emailVerified, createdAt: t.members.createdAt })
-              .from(t.members)
-              .where(eq(t.members.phone, phone))
-            if (taken) {
-              // Someone may have typed this number and never confirmed. Once their link
-              // has expired, that sign-up is dropped so the number's real owner can join.
-              const stale = !taken.emailVerified && Date.now() - taken.createdAt.getTime() > STALE_UNCONFIRMED_MS
-              if (!stale) throw new APIError('BAD_REQUEST', { message: 'That phone number already has an Imora account. Sign in instead.' })
-              await db().delete(t.members).where(and(eq(t.members.id, taken.id), eq(t.members.emailVerified, false)))
-            }
-            return { data: { ...user, phone } }
-          },
-        },
         update: {
           // Members can't change their own phone: it ties Rewards to the real WhatsApp
           // sender, so only the Shop owner changes it (directly in /admin, not through here).

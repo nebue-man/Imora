@@ -17,15 +17,8 @@ export default async function JoinPage() {
         Members collect Points for every finished job, on photography and studio hire, and use them for money off later.
         Confirm your email and you start with {WELCOME_POINTS} Points. Booking without an account still works as before.
       </p>
-      <MemberForm action={joinAction} submitLabel="Join" pendingLabel="Joining…" hideOnSuccess>
-        <Field name="name" label="Name" autoComplete="name" required />
-        <Field name="email" label="Email" type="email" autoComplete="email" required />
-        <Field name="phone" label="WhatsApp number" type="tel" autoComplete="tel" required hint="The number you book with on WhatsApp. Your Points are matched to it." />
-        <Field name="password" label="Password" type="password" autoComplete="new-password" required minLength={8} hint="At least 8 characters." />
-        <label className="mb-check">
-          <input type="checkbox" name="offers" />
-          <span>Send me offers by email. You can turn this off any time.</span>
-        </label>
+      <MemberForm action={joinAction} submitLabel="Send the link" pendingLabel="Sending…" hideOnSuccess>
+        <Field name="email" label="Email" type="email" autoComplete="email" required hint="We’ll send a link to finish joining." />
       </MemberForm>
       <p className="mb-links">
         <span>Already a Member? <Link href="/sign-in">Sign in</Link></span>

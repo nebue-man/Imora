@@ -10,9 +10,10 @@ All three goals count: more repeat customers, more word of mouth, and a list of 
 
 ### Members
 - Joining is optional. Anyone can still book over WhatsApp without an account.
-- Sign-in is email + password (Better Auth, ADR 0002). The site sends only two emails: confirm-email and reset-password (Resend).
+- Sign-in is email + password (Better Auth, ADR 0002). The site only sends emails about the account itself: joining, changing the email and resetting the password (Resend).
 - One email and one phone number each belong to at most one Member.
-- Email changes need the new address confirmed. Phone changes go through the Shop owner in /admin, because the phone number ties Rewards to the real WhatsApp sender.
+- Joining asks for an email address first. The name, WhatsApp number and password are given after opening the link we send, and nothing else is stored before that. (Changed 2026-12-28: before, someone could join with another person's email and a password of their own, and the real owner's confirmation made that account work.)
+- Email changes need the password, then approval from the current address, then the new address confirmed. Phone changes go through the Shop owner in /admin, because the phone number ties Rewards to the real WhatsApp sender.
 - Sign-up has an **unticked** "Send me offers" box. The site gets a privacy page (Sri Lanka Personal Data Protection Act, No. 9 of 2022). Members can delete their own account.
 
 ### Welcome reward
@@ -58,7 +59,7 @@ One commit per stage, previewed on `dev` before going live.
 ## Still needed from the owner
 
 - Real numbers for every placeholder: Welcome reward, Points per job, Reward levels and caps, expiry period.
-- A Resend account and a sending domain, for the two emails.
+- A Resend account and a sending domain, for the account emails.
 - The privacy page's contact details.
 
 ## Stage 1 setup (done in code on 2026-12-19)
@@ -97,5 +98,5 @@ Database: the new tables are in `drizzle/0001_members.sql`. `npm run db:setup` a
 - **Held Points** don't expire. If their Booking is Cancelled, or the Reward removed, after the 12 months are over, they expire then.
 - **Finished work attached to a Member later** earns nothing, so it doesn't restart or start the 12 months either. Each Booking records whether its job counted (`job_counted`). A job done with 0 Points does count (confirmed by the owner on 2026-12-25).
 - **No scheduled job.** Points that ran out are written off the next time anything reads the Member's Points (My account, the Basket, /admin), and before a Job done restarts the 12 months. The history entry is dated the day they ran out, or the day a Cancelled Booking stopped holding them.
-- **My account** shows the last day to use them; so does the Member's page in /admin. No email is sent about it (agreed: only two emails exist).
+- **My account** shows the last day to use them; so does the Member's page in /admin. No email is sent about it (agreed: only account emails exist).
 - Database: `drizzle/0004_job_counted.sql`, applied to the **preview** database on 2026-12-25. Live gets it from `npm run db:setup` against the live database when this goes to `main`.

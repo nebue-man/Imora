@@ -20,11 +20,11 @@ export const dynamic = 'force-dynamic'
 
 const day = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Colombo' })
 
-export default async function AccountPage({ searchParams }: { searchParams: Promise<{ welcome?: string }> }) {
+export default async function AccountPage({ searchParams }: { searchParams: Promise<{ welcome?: string; email?: string; error?: string }> }) {
   const member = await requireMember()
   // Catches a Welcome reward whose first try failed at confirmation. Does nothing once decided.
   await ensureWelcomeReward(member).catch((e) => console.error('[members] Welcome reward retry failed', e))
-  const [{ available, held, lastDay, history }, bookings, levels, { welcome }] = await Promise.all([
+  const [{ available, held, lastDay, history }, bookings, levels, { welcome, email: emailStep, error: linkError }] = await Promise.all([
     pointsOf(member.id), bookingsForMember(member.id), rewardLevels(), searchParams,
   ])
   const { usable, next } = rewardProgress(levels, available)
@@ -35,6 +35,9 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
     <div className="mb-wide">
       <h1>Hello, {member.name.split(' ')[0]}</h1>
       {welcome && <p className="mb-note" role="status" style={{ marginBottom: 24 }}>Your email is confirmed. Welcome to Imora.</p>}
+      {emailStep && linkError && <p className="mb-alert" role="alert" style={{ marginBottom: 24 }}>That link has expired or was already used, so your email hasn’t changed. You can start again under “Change email”.</p>}
+      {emailStep === 'approved' && !linkError && <p className="mb-note" role="status" style={{ marginBottom: 24 }}>Approved. Now open the link we sent to your new address.</p>}
+      {emailStep === 'changed' && !linkError && <p className="mb-note" role="status" style={{ marginBottom: 24 }}>Your account now uses {member.email}.</p>}
 
       <div className="mb-points" aria-label="Points balance">
         <b>{available}</b>
@@ -130,8 +133,10 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
 
       <section className="mb-section" aria-labelledby="h-email">
         <h2 id="h-email">Change email</h2>
+        <p className="mb-lead">We’ll ask your current address to approve it first.</p>
         <MemberForm action={changeEmailAction} submitLabel="Send confirmation" pendingLabel="Sending…">
-          <Field name="email" label="New email" type="email" autoComplete="email" required />
+          <Field id="new-email" name="email" label="New email" type="email" autoComplete="email" required />
+          <Field id="email-password" name="password" label="Your password" type="password" autoComplete="current-password" required />
         </MemberForm>
       </section>
 

@@ -54,10 +54,10 @@ export function Field({
   name,
   label,
   hint,
+  id = `f-${name}`,
   ...input
 }: { name: string; label: string; hint?: string } & React.InputHTMLAttributes<HTMLInputElement>) {
   const error = useContext(ErrorsContext)[name]
-  const id = `f-${name}`
   return (
     <div className="mb-field">
       <label htmlFor={id}>{label}</label>

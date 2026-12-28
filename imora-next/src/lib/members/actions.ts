@@ -4,8 +4,12 @@
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { APIError } from 'better-auth/api'
-import { auth } from './auth'
-import { parseJoin, PASSWORD_MAX, PASSWORD_MIN } from './join'
+import { hashPassword } from 'better-auth/crypto'
+import { auth, siteOrigin } from './auth'
+import { ensureWelcomeReward } from './db'
+import { alreadyMemberText, joinText, sendEmail } from './email'
+import { parseEmail, parseJoin, PASSWORD_MAX, PASSWORD_MIN } from './join'
+import { finishJoin, startJoin } from './joining'
 import { allowAll, clientIp } from './limit'
 import { requireMember } from './session'
 
@@ -16,45 +20,66 @@ const field = (fd: FormData) => (name: string) => {
   return typeof v === 'string' ? v : ''
 }
 const code = (e: unknown) => (e instanceof APIError ? String((e.body as { code?: string } | undefined)?.code ?? '') : '')
-const message = (e: unknown) => (e instanceof APIError ? String((e.body as { message?: string } | undefined)?.message ?? '') : '')
+const EMAIL_LIKE = 'Enter an email address like name@example.com.'
 const SOMETHING_WRONG = 'Something went wrong on our side. Please try again in a minute.'
 const TOO_MANY = { error: 'Too many tries. Please wait a few minutes and try again.' }
 const MINUTE = 60
 const HOUR = 60 * MINUTE
 
+/** Step 1 of joining: only an email address, which gets a link. */
 export async function joinAction(_prev: MemberFormState, fd: FormData): Promise<MemberFormState> {
-  const parsed = parseJoin(Object.fromEntries(fd))
-  if (!parsed.ok) return { errors: parsed.errors }
-  const { name, email, phone, password, offers } = parsed.value
-  // Each join can send an email, so it's limited per visitor and per address.
+  const email = parseEmail(field(fd)('email'))
+  if (!email) return { errors: { email: EMAIL_LIKE } }
+  // Each join sends an email, so it's limited per visitor and per address.
   if (!(await allowAll([`join:ip:${await clientIp()}`, 5, HOUR], [`join:email:${email}`, 3, HOUR]))) return TOO_MANY
   try {
-    await auth().api.signUpEmail({
-      body: { name, email, password, phone, offers, callbackURL: '/account?welcome=1' },
-      headers: await headers(),
-    })
+    const origin = siteOrigin(await headers())
+    const token = await startJoin(email)
+    // Someone who already has an account is told so by email only: the answer here is
+    // the same, so nobody can use this form to find out who is a Member.
+    if (token) await sendEmail(email, 'Finish joining Imora', joinText(`${origin}/join/finish?token=${token}`))
+    else await sendEmail(email, 'You already have an Imora account', alreadyMemberText(`${origin}/sign-in`))
   } catch (e) {
-    // Our phone check (src/lib/members/auth.ts) explains itself; show it under the phone field.
-    if (message(e).toLowerCase().includes('phone')) return { errors: { phone: message(e) } }
     console.error('[members] join failed', e)
     return { error: SOMETHING_WRONG }
   }
-  // Same message whether or not the email already had an account, so nobody can
-  // use this form to find out who is a Member.
-  return { message: `Almost done. We sent a link to ${email}. Open it to confirm your email and get your Welcome reward.` }
+  return { message: `We sent an email to ${email}. Open the link in it to choose your password and finish joining.` }
+}
+
+/** Step 2: whoever opened that link gives their details and chooses the password. */
+export async function finishJoinAction(_prev: MemberFormState, fd: FormData): Promise<MemberFormState> {
+  const parsed = parseJoin(Object.fromEntries(fd))
+  if (!parsed.ok) return { errors: parsed.errors }
+  if (!(await allowAll([`join-finish:ip:${await clientIp()}`, 20, HOUR]))) return TOO_MANY
+  const { password, ...details } = parsed.value
+  try {
+    const joined = await finishJoin(field(fd)('token'), details, await hashPassword(password))
+    if (!joined.ok) {
+      if (joined.reason === 'phone') return { errors: { phone: 'That phone number already has an Imora account. Sign in instead.' } }
+      if (joined.reason === 'email') return { error: 'This email already has an Imora account. Sign in instead.' }
+      return { error: 'This link has expired or was already used. Enter your email on the Join page to get a new one.' }
+    }
+    // Never let a reward problem break joining. /account retries.
+    await ensureWelcomeReward(joined.member).catch((e) => console.error('[members] Welcome reward failed; /account will retry', e))
+    await auth().api.signInEmail({ body: { email: joined.member.email, password }, headers: await headers() })
+  } catch (e) {
+    console.error('[members] finishing a join failed', e)
+    return { error: SOMETHING_WRONG }
+  }
+  redirect('/account?welcome=1')
 }
 
 export async function signInAction(_prev: MemberFormState, fd: FormData): Promise<MemberFormState> {
   const f = field(fd)
   const email = f('email').trim().toLowerCase()
   if (!email || !f('password')) return { error: 'Enter your email and password.' }
-  // Stops password guessing, and the resent confirm emails an unconfirmed account triggers.
+  // Stops password guessing.
   if (!(await allowAll([`signin:ip:${await clientIp()}`, 20, 10 * MINUTE], [`signin:email:${email}`, 5, 10 * MINUTE]))) return TOO_MANY
   try {
     await auth().api.signInEmail({ body: { email, password: f('password') }, headers: await headers() })
   } catch (e) {
     if (code(e) === 'EMAIL_NOT_VERIFIED') {
-      return { error: 'Confirm your email first. We just sent the link again.' }
+      return { error: 'This account was never confirmed. Join again with the same email to finish.' }
     }
     if (e instanceof APIError && (e.status === 'UNAUTHORIZED' || e.status === 'BAD_REQUEST')) {
       return { error: 'That email and password don’t match.' }
@@ -107,9 +132,19 @@ export async function updateProfileAction(_prev: MemberFormState, fd: FormData):
 
 export async function changeEmailAction(_prev: MemberFormState, fd: FormData): Promise<MemberFormState> {
   const member = await requireMember()
-  const newEmail = field(fd)('email').trim().toLowerCase()
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail)) return { errors: { email: 'Enter an email address like name@example.com.' } }
+  const newEmail = parseEmail(field(fd)('email'))
+  const password = field(fd)('password')
+  if (!newEmail) return { errors: { email: EMAIL_LIKE } }
   if (newEmail === member.email) return { errors: { email: 'That’s already your email.' } }
+  if (!password) return { errors: { password: 'Enter your password.' } }
+  if (!(await allowAll([`change-email-password:${member.id}`, 5, 10 * MINUTE]))) return TOO_MANY
+  try {
+    await auth().api.verifyPassword({ body: { password }, headers: await headers() })
+  } catch (e) {
+    if (e instanceof APIError && e.status === 'BAD_REQUEST') return { errors: { password: 'That password isn’t right.' } }
+    console.error('[members] password check failed', e)
+    return { error: SOMETHING_WRONG }
+  }
   if (!(await allowAll([`change-email:${member.id}`, 3, HOUR]))) return TOO_MANY
   try {
     await auth().api.changeEmail({ body: { newEmail, callbackURL: '/account' }, headers: await headers() })
@@ -118,7 +153,7 @@ export async function changeEmailAction(_prev: MemberFormState, fd: FormData): P
     console.error('[members] change email failed', e)
     return { error: SOMETHING_WRONG }
   }
-  return { message: `We sent a link to ${newEmail}. Your email changes once you open it.` }
+  return { message: `We sent a link to ${member.email}. Open it to approve the change, and we’ll send a second link to ${newEmail}. Your email changes once you open that one.` }
 }
 
 export async function deleteAccountAction(_prev: MemberFormState, fd: FormData): Promise<MemberFormState> {
