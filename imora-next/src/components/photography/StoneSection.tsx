@@ -3,19 +3,20 @@ import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js'
+import Image from 'next/image'
 import Link from 'next/link'
 import type { Service } from '@/lib/services/types'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 
-export type ServiceCard = Pick<Service, 'slug' | 'name' | 'summary'>
+export type ServiceCard = Pick<Service, 'slug' | 'name' | 'summary' | 'coverImage'>
 
 const ST_LINES = ['Photography', 'Video', 'Podcast', 'Post-Production', 'Social Media', 'Live Events']
 
-// Card text and links come from the live Service catalog (passed in by the page).
+// Card text, photos and links come from the live Service catalog (passed in by the page).
 // c1–c6 place the cards: two columns on desktop, one column on phones.
 export default function StoneSection({ services }: { services: ServiceCard[] }) {
-  const SERVICES = services.map((s, i) => ({ cls: `c${i + 1}`, slug: s.slug, title: s.name, desc: s.summary }))
+  const SERVICES = services.map((s, i) => ({ cls: `c${i + 1}`, slug: s.slug, title: s.name, desc: s.summary, photo: s.coverImage }))
   const sectionRef = useRef<HTMLElement>(null)
   const stickyRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -33,7 +34,11 @@ export default function StoneSection({ services }: { services: ServiceCard[] }) 
     // The six service names move as whole lines (no letter scatter).
     const lines = Array.from(typeEl.querySelectorAll<HTMLElement>('.st-line'))
 
-    // p: scroll progress. dim: how far the lens has stepped back behind the cards.
+    const head = sticky.querySelector<HTMLElement>('.stone-head')
+    const label = sticky.querySelector<HTMLElement>('.stone-label')
+    const phone = window.matchMedia('(max-width:900px)')
+
+    // p: scroll progress. dim: how far the lens has stepped back for the cards.
     const st = { p: 0, dim: 0 }
 
     // THREE.JS setup
@@ -180,8 +185,16 @@ export default function StoneSection({ services }: { services: ServiceCard[] }) 
           console.warn('[imora] could not load camera_lens.glb — keeping rock', err)
         })
 
+        // How much the lens shrinks for the cards: about 80% of the space between the columns.
+        // At full size it is roughly 0.65 of the screen height wide.
+        let fit = 1
         resizeStone = () => {
           const w = sticky.clientWidth, h = sticky.clientHeight
+          const left = sticky.querySelector<HTMLElement>('.c1')
+          const right = sticky.querySelector<HTMLElement>('.c4')
+          fit = phone.matches || !left || !right
+            ? 1
+            : Math.min(0.6, ((right.offsetLeft - left.offsetLeft - left.offsetWidth) * 0.8) / (h * 0.65))
           renderer!.setSize(w, h, false)
           cam.aspect = w / h
           cam.updateProjectionMatrix()
@@ -211,12 +224,13 @@ export default function StoneSection({ services }: { services: ServiceCard[] }) 
 
           rock.position.y = y + float * Math.sin(t2 * 0.6) * 0.08
           rock.position.z = float * Math.sin(t2 * 0.75) * 0.12
-          rock.scale.setScalar(scale * (1 + p * 0.30) * breathe)
+          // Once the cards are in, the lens shrinks to fit the space between the two columns.
+          rock.scale.setScalar(scale * (1 + Math.min(p, 0.42) * 0.30) * breathe * (1 - st.dim * (1 - fit)))
           rock.rotation.x = 0.25 + p * 0.45 - turnE * 0.62
           rock.rotation.y += 0.0016 * (1 - turnE)
           rock.rotation.y *= (1 - turnE * 0.06)
-          // Once the cards are in, the lens steps back so they read cleanly.
-          setRockOpacity(rock, 1 - st.dim * 0.6)
+          // On phones it is behind the cards, so it fades instead.
+          setRockOpacity(rock, phone.matches ? 1 - st.dim * 0.75 : 1)
           rock.visible = true
 
           // Handheld drift
@@ -258,27 +272,27 @@ export default function StoneSection({ services }: { services: ServiceCard[] }) 
           line.style.color = lineInk
         })
 
-        // Cards rise in
-        const cardsIn = Math.min(Math.max((p - 0.50) / 0.28, 0), 1)
-        const out = Math.min(Math.max((p - 0.94) / 0.06, 0), 1)
-        st.dim = Math.min(cardsIn * 1.6, 1) * (1 - out)
+        // Cards rise in, then stay until the section scrolls away.
+        const cardsIn = Math.min(Math.max((p - 0.42) / 0.22, 0), 1)
+        st.dim = Math.min(cardsIn * 1.6, 1)
+        if (head) head.style.opacity = String(st.dim)
+        if (label) label.style.opacity = String(1 - Math.min(Math.max((p - 0.3) / 0.1, 0), 1))
         // Desktop: two columns, filled row by row. Phones: one column, top to bottom.
-        const cardOrder = window.matchMedia('(max-width:900px)').matches
+        const cardOrder = phone.matches
           ? ['.c1', '.c2', '.c3', '.c4', '.c5', '.c6']
           : ['.c1', '.c4', '.c2', '.c5', '.c3', '.c6']
         cardOrder.forEach((cls, i) => {
           const el = sticky.querySelector<HTMLElement>(cls)
           if (!el) return
           const t = Math.min(Math.max((cardsIn * 1.45) - i * 0.075, 0), 1)
-          const e = 1 - Math.pow(1 - t, 3)
-          const shown = e * (1 - out)
+          const shown = 1 - Math.pow(1 - t, 3)
           el.style.opacity = String(shown)
           // Only clickable or focusable once mostly visible, so hidden cards
           // can't be tapped or tabbed to by accident.
           const live = shown > 0.6
           el.style.pointerEvents = live ? 'auto' : 'none'
           el.tabIndex = live ? 0 : -1
-          el.style.transform = `translateY(${(1 - e) * 28}px)`
+          el.style.transform = `translateY(${(1 - shown) * 28}px)`
         })
       },
     })
@@ -295,21 +309,26 @@ export default function StoneSection({ services }: { services: ServiceCard[] }) 
     <section className="stone" id="services" ref={sectionRef}>
       <div className="stone-sticky" ref={stickyRef}>
         <canvas className="stone-canvas" ref={canvasRef} />
-        {SERVICES.map((s, i) => (
-          <Link href={`/photography/${s.slug}`} className={`svc-card ${s.cls}`} key={s.cls} tabIndex={-1} aria-label={`${s.title}: see packages and prices`}>
-            <h4>{s.title}<i>0{i + 1}</i></h4>
+        {SERVICES.map((s) => (
+          <Link href={`/photography/${s.slug}`} className={`svc-card ${s.cls}`} key={s.cls} tabIndex={-1}>
+            <span className="svc-card-photo"><Image src={s.photo} alt="" fill sizes="(max-width: 900px) 60vw, 28vw" /></span>
+            <h3>{s.title}</h3>
             <p>{s.desc}</p>
-            <span className="svc-card-go">Packages &amp; prices <b>&rarr;</b></span>
+            <span className="svc-card-go">Packages &amp; prices</span>
           </Link>
         ))}
         <div className="stone-ui">
-          <div className="stone-label">Our Services</div>
+          <div className="stone-label" aria-hidden="true">Our Services</div>
+          <div className="stone-head">
+            <h2>Our services</h2>
+            <p>Choose one to see what it includes and what it costs.</p>
+          </div>
           <div className="stone-type" ref={typeRef}>
             {ST_LINES.map((line) => (
               <div className="st-line" key={line}>{line}</div>
             ))}
           </div>
-          <div className="stone-foot">&#10022; Different disciplines. One standard of craft.</div>
+          <div className="stone-foot">Different disciplines. One standard of craft.</div>
           <div className="stone-links">
             <Link href="#contact" className="stone-link">Start a Project <span>&rarr;</span></Link>          </div>
         </div>
