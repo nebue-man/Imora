@@ -9,6 +9,7 @@ import { parsePrice, PRICE_ERROR } from '@/lib/bookings/validate'
 import { todayInColombo } from '@/lib/services/day'
 import { loadCatalog } from '@/lib/services/repo'
 import type { Day } from '@/lib/services/types'
+import { hoursText } from '@/lib/spaces/types'
 import { closeDay, getSlot, removeSlot, reopenDay, saveOpeningHours, saveSlot, studioHours } from './db'
 import { parseClosedDay, parseMove, parseOpeningHours, parseSlot, type SlotDetails } from './rules'
 
@@ -29,7 +30,7 @@ export async function saveSlotAction(id: number | null, _prev: FormState, fd: Fo
 /** With a price, a phone booking is also a Booking, named the way the Basket names one. */
 async function bookWithPrice(slot: SlotDetails, price: number) {
   const space = (await loadCatalog()).spaces.find((s) => s.slug === slot.space)
-  return bookByPhone(slot, { name: `${space?.name ?? 'Studio Hire'}, ${slot.endHour - slot.startHour} hours` }, price)
+  return bookByPhone(slot, { name: `${space?.name ?? 'Studio Hire'}, ${hoursText(slot.endHour - slot.startHour)}` }, price)
 }
 
 const toBooking = (id: number, message: string) => redirect(`/admin/bookings/${id}?note=${encodeURIComponent(message)}`)

@@ -1,4 +1,4 @@
-// The 3D models behind SpaceViewer, one per Space. The Podcast Space is a scale model;
+// The 3D models behind SpaceViewer, one per Space. IMORA Resonance is a scale model;
 // the other three are simple stand-ins until the owner sends the real 360° renders.
 import * as THREE from 'three'
 import type { SpaceSlug } from '@/lib/spaces/types'

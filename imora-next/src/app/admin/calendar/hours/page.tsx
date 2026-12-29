@@ -5,6 +5,7 @@ import { slotsThatDontFit, studioHours } from '@/lib/calendar/db'
 import { hourLabel, longestHire, slotLabel, timeText } from '@/lib/calendar/rules'
 import { formatDay, todayInColombo } from '@/lib/services/day'
 import { loadCatalog } from '@/lib/services/repo'
+import { hoursText } from '@/lib/spaces/types'
 import { AdminBar } from '@/components/admin/AdminBar'
 import { ActionForm } from '@/components/admin/ActionForm'
 import { SelectField, TextField } from '@/components/admin/fields'
@@ -45,7 +46,7 @@ export default async function OpeningHoursAdminPage({ searchParams }: { searchPa
             <p>These studio packages are longer than an opening day, so nobody can book them:</p>
             <ul>
               {tooLong.map((p) => (
-                <li key={p.id}><Link className="ad-link" href={`/admin/studio-packages/${p.id}`}>{p.name}, {p.hours} hours, {spaceName(p.space)}</Link></li>
+                <li key={p.id}><Link className="ad-link" href={`/admin/studio-packages/${p.id}`}>{p.name}, {hoursText(p.hours)}, {spaceName(p.space)}</Link></li>
               ))}
             </ul>
           </div>

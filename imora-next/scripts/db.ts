@@ -49,7 +49,7 @@ async function addMissingSpaces() {
     db.insert(t.spaces).values(catalog.spaces.map((s, sort) => ({ ...s, sort }))),
     db.insert(t.studioPackages).values(catalog.studioPackages),
   ])
-  console.log(`✓ Loaded the starter Spaces: ${catalog.spaces.length}, with ${catalog.studioPackages.length} studio packages. (Placeholder prices — edit them in /admin.)`)
+  console.log(`✓ Loaded the starter Spaces: ${catalog.spaces.length}, with ${catalog.studioPackages.length} studio packages. (Edit them in /admin.)`)
 }
 
 // neon-http runs a batch as one transaction: all of it happens, or none.

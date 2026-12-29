@@ -29,8 +29,9 @@ test('a visitor books at most 90 days ahead', () => {
   assert.equal(canBook(time(8, 10, '2027-06-14'), open, NOW), false)
 })
 
-test('the shortest hire is 2 hours and the longest is one opening day', () => {
-  assert.equal(canBook(time(8, 9), open, NOW), false)
+test('the shortest hire is 1 hour and the longest is one opening day', () => {
+  assert.equal(canBook(time(8, 9), open, NOW), true)
+  assert.equal(canBook(time(8, 8), open, NOW), false)
   assert.equal(canBook(time(8, 20), open, NOW), true)
   assert.equal(canBook(time(7, 10), open, NOW), false)
   assert.equal(canBook(time(19, 21), open, NOW), false)

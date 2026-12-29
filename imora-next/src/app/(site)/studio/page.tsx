@@ -4,11 +4,11 @@ import Link from 'next/link'
 import StudioCta from '@/components/studio/StudioCta'
 import { waHref } from '@/lib/constants'
 import { formatLKR } from '@/lib/services/pricing'
-import { COVER_POSITION, getSpaces } from '@/lib/spaces'
+import { COVER_POSITION, getSpaces, SPACE_KIND } from '@/lib/spaces'
 
 export const metadata: Metadata = {
   title: 'Studio Services: four Spaces to hire | Imora',
-  description: 'Hire the Infinity Room, Audio Studio, Podcast Space or Color Wall at Imora in Sri Lanka, by the hour or as a package.',
+  description: 'Hire the Infinity Wall Studio, the Audio Recording Studio, IMORA Resonance for podcasts or IMORA Chromatic for colour backdrops, by the hour or as a package. In Sri Lanka.',
 }
 
 // Rendered on every request, so Admin edits and Discounts show up immediately.
@@ -25,6 +25,7 @@ export default async function StudioPage() {
             <Link className="space-panel" href={`/studio/${s.slug}`} key={s.slug}>
               <Image src={s.photos[0]} alt="" fill priority style={{ objectPosition: COVER_POSITION[s.coverFocus] }} sizes="(max-width: 900px) 100vw, 50vw" />
               <div className="space-panel-in">
+                {SPACE_KIND[s.slug] && <span className="space-panel-kind">{SPACE_KIND[s.slug]}</span>}
                 <h2>{s.name}</h2>
                 <div className="space-panel-more">
                   <div>

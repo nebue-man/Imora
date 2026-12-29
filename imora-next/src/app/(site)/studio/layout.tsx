@@ -17,10 +17,10 @@ export default function StudioLayout({ children }: { children: React.ReactNode }
           tagline="Studio Services: four Spaces to hire for photos, video, audio and podcasts. Based in Sri Lanka."
           colTwoTitle="Spaces"
           colTwoLinks={[
-            { label: 'Infinity Room', href: '/studio/infinity-room' },
-            { label: 'Audio Studio', href: '/studio/audio-studio' },
-            { label: 'Podcast Space', href: '/studio/podcast-space' },
-            { label: 'Color Wall', href: '/studio/color-wall' },
+            { label: 'Infinity Wall Studio', href: '/studio/infinity-room' },
+            { label: 'Audio Recording Studio', href: '/studio/audio-studio' },
+            { label: 'IMORA Resonance', href: '/studio/podcast-space' },
+            { label: 'IMORA Chromatic', href: '/studio/color-wall' },
           ]}
           copyright="© 2026 Imora. All rights reserved."
           subtitle="Studio Services"

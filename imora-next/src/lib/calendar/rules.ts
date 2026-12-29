@@ -4,7 +4,7 @@
 import { normalizePhone } from '../members/phone.ts'
 import { addDays, formatDay, isDay, utcDate } from '../services/day.ts'
 import type { Day } from '../services/types.ts'
-import { isSpaceSlug, MIN_HOURS, type SpaceSlug } from '../spaces/types.ts'
+import { hoursText, isSpaceSlug, MIN_HOURS, type SpaceSlug } from '../spaces/types.ts'
 
 export type Parsed<T> = { ok: true; value: T } | { ok: false; errors: Record<string, string> }
 
@@ -151,7 +151,7 @@ export function parseOpeningHours(input: Input): Parsed<OpeningHours> {
   const closes = hour(input.closes)
   if (!(opens >= 0 && opens <= 23)) errors.opens = 'Choose when the studio opens.'
   if (!(closes >= 1 && closes <= 24)) errors.closes = 'Choose when the studio closes.'
-  else if (closes - opens < MIN_HOURS) errors.closes = `It must close at least ${MIN_HOURS} hours after it opens.`
+  else if (closes - opens < MIN_HOURS) errors.closes = `It must close at least ${hoursText(MIN_HOURS)} after it opens.`
   // Slots on different days are never compared, so the gap between customers must not run past midnight.
   else if (closes - opens > 24 - GAP_HOURS) errors.closes = 'Leave at least one hour closed, for the gap between customers.'
   if (Object.keys(errors).length) return { ok: false, errors }
@@ -207,7 +207,7 @@ export function parseSlot(input: Input, studio: StudioHours, today: Day, current
     if (!(startHour >= studio.opens && startHour < studio.closes)) errors.startHour = open
     if (!(endHour > studio.opens && endHour <= studio.closes)) errors.endHour = open
     else if (endHour <= startHour) errors.endHour = 'It must end after it starts.'
-    else if (endHour - startHour < shortest) errors.endHour = `The shortest hire is ${MIN_HOURS} hours.`
+    else if (endHour - startHour < shortest) errors.endHour = `The shortest hire is ${hoursText(MIN_HOURS)}.`
   }
 
   if (Object.keys(errors).length || !isSpaceSlug(space)) return { ok: false, errors }

@@ -7,7 +7,7 @@ import { todayInColombo } from '../services/day.ts'
 import { formatLKR, isActive, priceFor, type PriceResult } from '../services/pricing.ts'
 import { loadCatalog } from '../services/repo.ts'
 import type { Day, Discount } from '../services/types.ts'
-import type { Space, SpaceSlug, StudioPackage } from './types.ts'
+import { theSpace, type Space, type SpaceSlug, type StudioPackage } from './types.ts'
 
 export * from './types.ts'
 
@@ -45,9 +45,11 @@ export async function getSpacePage(slug: SpaceSlug, today: Day = todayInColombo(
   if (!found) return null
 
   const space = priced(found, catalog.discounts, today)
+  // Plain packages first, then those that add something, each shortest first.
   const packages = catalog.studioPackages
     .filter((p) => p.space === slug && p.visible)
     .map((p) => ({ ...p, pricing: priceFor({ kind: 'studioPackage', ...p }, catalog.discounts, today) }))
+    .sort((a, b) => Number(a.inclusions.length > 0) - Number(b.inclusions.length > 0))
 
   const used = new Set([space.hourly, ...packages.map((p) => p.pricing)].map((p) => p.discount?.id))
   return { space, packages, opening: openingText(studio, today), discounts: catalog.discounts.filter((d) => isActive(d, today) && used.has(d.id)) }
@@ -57,7 +59,7 @@ export async function getSpacePage(slug: SpaceSlug, today: Day = todayInColombo(
 export function spaceEnquiry(space: PricedSpace): string {
   const { original, final, discount } = space.hourly
   return [
-    `Hi Imora, I'd like to hire the ${space.name}.`,
+    `Hi Imora, I'd like to hire ${theSpace(space.name)}.`,
     `Price: ${formatLKR(original)} per hour${discount ? ` (${discountLabel(discount)}: ${formatLKR(final)})` : ''}`,
     'Hours: ___',
     'Preferred date and start time: ___',

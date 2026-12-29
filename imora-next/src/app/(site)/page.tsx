@@ -62,8 +62,9 @@ export default function HomePage() {
           <div className="pick-in">
             <h2>Studio<br />Services</h2>
             <p>
-              Four Spaces to hire by the hour: the Infinity Room, Audio Studio,
-              Podcast Space and Color Wall.
+              Four Spaces to hire by the hour: the Infinity Wall Studio,
+              the Audio Recording Studio, IMORA Resonance for podcasts and
+              IMORA Chromatic for colour backdrops.
             </p>
             <span className="pick-go">Enter <span>→</span></span>
           </div>

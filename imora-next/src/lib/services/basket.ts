@@ -2,6 +2,7 @@
 // it as one Booking over WhatsApp. See docs/service-pages-plan.md and studio-spaces-plan.md.
 import { whenText, type SlotTime } from '../calendar/rules.ts'
 import { rewardLabel, totalAfter, type PickedReward } from '../rewards/rules.ts'
+import { hoursText } from '../spaces/types.ts'
 import { isDay } from './day.ts'
 import { formatLKR, isActive, priceFor, type PriceResult } from './pricing.ts'
 import type { Catalog, Day, Discount, Priceable } from './types.ts'
@@ -162,7 +163,7 @@ export function resolveBasket(lines: BasketLine[], catalog: Catalog, today: Day)
         name = `${space.name}, ${pkg.name} package`
         unit = priceFor({ kind: 'studioPackage', ...pkg }, discounts, today)
       } else {
-        name = `${space.name}, ${length} hours`
+        name = `${space.name}, ${hoursText(length)}`
         unit = priceFor({ kind: 'spaceHour', space: space.slug, price: space.hourlyPrice }, discounts, today)
         hours = length
       }

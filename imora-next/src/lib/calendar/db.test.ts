@@ -66,7 +66,7 @@ test('the advice for a taken time is only ever a time that can be booked', async
   const id = await add(slot(18, 20))
   assert.doesNotMatch((await saveSlot(null, slot(18, 20)))?.error ?? '', /must/, 'nothing fits after closing')
   assert.equal(await saveSlot(id, slot(9, 11, { day: '2027-03-21' })), null)
-  assert.doesNotMatch((await saveSlot(null, slot(8, 10, { day: '2027-03-21' })))?.error ?? '', /must/, 'one hour is too short')
+  assert.doesNotMatch((await saveSlot(null, slot(8, 10, { day: '2027-03-21' })))?.error ?? '', /must/, 'no time is left before it')
 })
 
 test('Slots left outside the opening hours are listed, but not blocked time or past days', async () => {

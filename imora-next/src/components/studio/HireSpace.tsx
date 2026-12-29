@@ -8,10 +8,12 @@ import { addDays, todayInColombo, utcDate } from '@/lib/services/day'
 import { formatLKR } from '@/lib/services/pricing'
 import type { Day } from '@/lib/services/types'
 import type { SpacePageData } from '@/lib/spaces'
-import { MIN_HOURS } from '@/lib/spaces/types'
+import { hoursText, MIN_HOURS, theSpace } from '@/lib/spaces/types'
 import { useStudioTimes } from './useStudioTimes'
 
 const BY_THE_HOUR = 'hour'
+/** Beside packages called Creator and Pro, the Hourly price is the owner's "Basic". */
+const hourlyName = (hasPackages: boolean) => (hasPackages ? 'Basic' : 'By the hour')
 const monthName = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })
 const fullDay = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
@@ -70,26 +72,26 @@ export default function HireSpace({ space, packages, askHref }: Pick<SpacePageDa
     <>
       <div className="sp-packages">
         <article className="sp-package">
-          <h3>By the hour</h3>
-          <p className="sp-desc">Pick your own hours.{space.inclusions.length > 0 && ' These come with every hire:'}</p>
+          <h3>{hourlyName(packages.length > 0)}</h3>
+          <p className="sp-desc">{hoursText(MIN_HOURS)}, or as many as you need.{space.inclusions.length > 0 && ' These come with every hire:'}</p>
           <ul className="sp-contents">
             {space.inclusions.map((inc) => <li key={inc}>{inc}</li>)}
           </ul>
           <div className="sp-buy">
             <Price pricing={space.hourly} per="per hour" />
-            <button type="button" className="bk-add" onClick={() => choose(BY_THE_HOUR)} aria-label={`Pick a time for the ${space.name} by the hour`}>Pick a time</button>
+            <button type="button" className="bk-add" onClick={() => choose(BY_THE_HOUR)} aria-label={`Pick a time for ${theSpace(space.name)} by the hour`}>Pick a time</button>
           </div>
         </article>
         {packages.map((p) => (
           <article className="sp-package" key={p.id}>
             <h3>{p.name}</h3>
-            <p className="sp-desc">{p.hours} hours, with everything in an hourly hire{p.inclusions.length > 0 ? ', plus:' : '.'}</p>
+            <p className="sp-desc">{hoursText(p.hours)}{space.inclusions.length + p.inclusions.length > 0 && ', with:'}</p>
             <ul className="sp-contents">
-              {p.inclusions.map((inc) => <li key={inc}>{inc}</li>)}
+              {[...new Set([...p.inclusions, ...space.inclusions])].map((inc) => <li key={inc}>{inc}</li>)}
             </ul>
             <div className="sp-buy">
               <Price pricing={p.pricing} />
-              <button type="button" className="bk-add" onClick={() => choose(p.id)} aria-label={`Pick a time for the ${space.name} ${p.name} package`}>Pick a time</button>
+              <button type="button" className="bk-add" onClick={() => choose(p.id)} aria-label={`Pick a time for ${theSpace(space.name)}, ${p.name} package`}>Pick a time</button>
             </div>
           </article>
         ))}
@@ -101,8 +103,8 @@ export default function HireSpace({ space, packages, askHref }: Pick<SpacePageDa
           <label className="hire-field">
             <span>Hire</span>
             <select value={option} onChange={(e) => setOption(e.target.value)}>
-              <option value={BY_THE_HOUR}>By the hour</option>
-              {packages.map((p) => <option key={p.id} value={p.id}>{p.name}, {p.hours} hours</option>)}
+              <option value={BY_THE_HOUR}>{packages.length > 0 ? 'Basic, by the hour' : 'By the hour'}</option>
+              {packages.map((p) => <option key={p.id} value={p.id}>{p.name}, {hoursText(p.hours)}</option>)}
             </select>
           </label>
           {!pkg && (
@@ -110,7 +112,7 @@ export default function HireSpace({ space, packages, askHref }: Pick<SpacePageDa
               <span>For</span>
               <select value={hourly} onChange={(e) => setHourly(Number(e.target.value))}>
                 {Array.from({ length: Math.max(1, (times ? longestHire(times) : 12) - MIN_HOURS + 1) }, (_, i) => MIN_HOURS + i).map((h) => (
-                  <option key={h} value={h}>{h} hours</option>
+                  <option key={h} value={h}>{hoursText(h)}</option>
                 ))}
               </select>
             </label>
@@ -123,7 +125,7 @@ export default function HireSpace({ space, packages, askHref }: Pick<SpacePageDa
           </p>
         ) : !day ? (
           <p className="hire-note" role="status">
-            Nothing is free for {hours} hours in the next {MAX_DAYS_AHEAD} days. <a href={askHref} target="_blank" rel="noopener noreferrer">Ask us on WhatsApp</a>.
+            Nothing is free for {hoursText(hours)} in the next {MAX_DAYS_AHEAD} days. <a href={askHref} target="_blank" rel="noopener noreferrer">Ask us on WhatsApp</a>.
           </p>
         ) : (
           <div className="hire-pick">

@@ -1,8 +1,10 @@
 // ─────────────────────────────────────────────────────────────────────────
-// STARTER SPACES. The four Spaces are real; every photo, price, package and
-// inclusion here is a PLACEHOLDER until the owner sets the real ones in /admin.
-// Don't publish them to the live site. `npm run db:setup` loads this into the
-// database when it has no Spaces yet; the site reads the database.
+// STARTER SPACES. Names, prices, packages and inclusions are the owner's, given
+// 2026-12-29. The photos are still PLACEHOLDERS. `npm run db:setup` loads this into
+// the database when it has no Spaces yet; the site reads the database, and from then
+// on the owner changes it in /admin.
+//
+// The Hourly price is the owner's "Basic" package of 1 hour, so that isn't listed again.
 // ─────────────────────────────────────────────────────────────────────────
 import type { Space, SpaceSlug, StudioPackage } from './types.ts'
 
@@ -12,53 +14,57 @@ const photos = (slug: SpaceSlug) => [`/spaces/${slug}.jpg`]
 export const spaces: Space[] = [
   {
     slug: 'infinity-room',
-    name: 'Infinity Room',
-    summary: 'A white room with no visible corners, for people, products and fashion.',
+    name: 'Infinity Wall Studio',
+    summary: 'A white wall with no visible corners, for people, products and fashion.',
     description: 'The wall curves into the floor, so there is no edge behind your subject. Use it for portraits, fashion, products and video.',
     photos: photos('infinity-room'),
     coverFocus: 'center',
-    inclusions: ['White curved backdrop', 'Changing area', 'Power for your own lights', 'Wi-Fi'],
-    hourlyPrice: 10000,
+    inclusions: ['L-shape infinity wall (cyc wall)', '15 ft × 15 ft studio space', '10 ft wall height', 'Professional lighting setup', 'Studio facility access'],
+    hourlyPrice: 6000,
   },
   {
     slug: 'audio-studio',
-    name: 'Audio Studio',
-    summary: 'A quiet, treated room for vocals, voice-overs and music.',
-    description: 'A sound-treated room where you run your own recording. Use it for vocals, voice-overs, audiobooks and instruments.',
+    name: 'Audio Recording Studio',
+    summary: 'A soundproof studio for vocals, voice-overs and music.',
+    description: 'A soundproof, air-conditioned studio with an audio assistant on site to help. Use it for vocals, voice-overs, audiobooks and instruments.',
     photos: photos('audio-studio'),
     coverFocus: 'center',
-    inclusions: ['Sound-treated room', 'Audio interface', 'Studio monitors', 'Wi-Fi'],
-    hourlyPrice: 8000,
+    inclusions: ['Soundproof studio', 'Air-conditioned studio', 'Audio assistant (on-site support)'],
+    hourlyPrice: 4000,
   },
   {
     slug: 'podcast-space',
-    name: 'Podcast Space',
-    summary: 'A table for four, with room for cameras and clean sound.',
-    description: 'A treated room set up for conversation, with seats for four around one table. You run the session and leave with your raw recordings.',
+    name: 'IMORA Resonance',
+    summary: 'Professional lighting and two pod mics, with three cameras if you want to film.',
+    description: 'A podcast studio with professional lighting and two pod mics. Pick a package with cameras to film it too. You run the session and leave with your raw recordings.',
     photos: photos('podcast-space'),
     coverFocus: 'right',
-    inclusions: ['Table and four seats', 'Sound-treated walls', 'Lighting', 'Wi-Fi'],
-    hourlyPrice: 12000,
+    inclusions: ['Professional lighting setup', 'Two pod mics'],
+    hourlyPrice: 5000,
   },
   {
     slug: 'color-wall',
-    name: 'Color Wall',
-    summary: 'A solid wall of colour for portraits, reels and product shots.',
-    description: 'One bold colour from edge to edge. Use it for portraits, reels, lookbooks and product shots.',
+    name: 'IMORA Chromatic',
+    summary: 'Five colour backdrops for portraits, reels and product shots.',
+    description: 'A studio with five colour backdrops, and you can use all of them in every hire. Good for portraits, reels, lookbooks and product shots.',
     photos: photos('color-wall'),
     coverFocus: 'center',
-    inclusions: ['The wall in its current colour', 'Power for your own lights', 'Wi-Fi'],
-    hourlyPrice: 6000,
+    inclusions: ['Professional studio space', 'All 5 colour backdrops', 'Professional lighting setup'],
+    hourlyPrice: 3000,
   },
 ]
 
+const CAMERAS = ['Three-camera setup']
+
 export const studioPackages: StudioPackage[] = [
-  { id: 'inf-half-day', space: 'infinity-room', name: 'Half day', hours: 4, inclusions: ['Lighting kit'], price: 45000, visible: true },
-  { id: 'inf-full-day', space: 'infinity-room', name: 'Full day', hours: 8, inclusions: ['Lighting kit', 'Studio assistant'], price: 85000, visible: true },
-  { id: 'aud-voice', space: 'audio-studio', name: 'Voice session', hours: 2, inclusions: ['Microphone', 'Headphones'], price: 18000, visible: true },
-  { id: 'aud-album', space: 'audio-studio', name: 'Album day', hours: 8, inclusions: ['Full microphone set'], price: 60000, visible: true },
-  { id: 'pcs-episode', space: 'podcast-space', name: 'Episode', hours: 2, inclusions: ['3 cameras', '4 microphones'], price: 28000, visible: true },
-  { id: 'pcs-series', space: 'podcast-space', name: 'Series day', hours: 8, inclusions: ['3 cameras', '4 microphones'], price: 90000, visible: true },
-  { id: 'col-quick', space: 'color-wall', name: 'Quick shoot', hours: 2, inclusions: ['1 wall colour of your choice'], price: 15000, visible: true },
-  { id: 'col-half-day', space: 'color-wall', name: 'Half day', hours: 4, inclusions: ['2 wall colours of your choice'], price: 28000, visible: true },
+  { id: 'inf-creator', space: 'infinity-room', name: 'Creator', hours: 3, inclusions: [], price: 15000, visible: true },
+  { id: 'inf-full-day', space: 'infinity-room', name: 'Full Day', hours: 8, inclusions: [], price: 25000, visible: true },
+  { id: 'pcs-basic-cameras', space: 'podcast-space', name: 'Basic with cameras', hours: 1, inclusions: CAMERAS, price: 10000, visible: true },
+  { id: 'pcs-creator', space: 'podcast-space', name: 'Creator', hours: 3, inclusions: [], price: 12000, visible: true },
+  { id: 'pcs-creator-cameras', space: 'podcast-space', name: 'Creator with cameras', hours: 3, inclusions: CAMERAS, price: 20000, visible: true },
+  { id: 'pcs-pro', space: 'podcast-space', name: 'Pro', hours: 5, inclusions: [], price: 20000, visible: true },
+  { id: 'pcs-pro-cameras', space: 'podcast-space', name: 'Pro with cameras', hours: 5, inclusions: CAMERAS, price: 35000, visible: true },
+  { id: 'col-creator', space: 'color-wall', name: 'Creator', hours: 2, inclusions: [], price: 5500, visible: true },
+  { id: 'col-pro', space: 'color-wall', name: 'Pro', hours: 5, inclusions: [], price: 12500, visible: true },
+  { id: 'col-full-day', space: 'color-wall', name: 'Full Day', hours: 8, inclusions: [], price: 20000, visible: true },
 ]

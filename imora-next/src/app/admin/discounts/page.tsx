@@ -6,6 +6,7 @@ import { todayInColombo } from '@/lib/services/day'
 import { TARGET_NOUN, type Catalog, type Discount } from '@/lib/services/types'
 import { AdminBar } from '@/components/admin/AdminBar'
 import { RowActions } from '@/components/admin/RowActions'
+import { theSpace } from '@/lib/spaces/types'
 
 function describe(d: Discount, c: Catalog) {
   const off = d.kind === 'percent' ? `${d.value}% off` : `${formatLKR(d.value)} off`
@@ -13,7 +14,7 @@ function describe(d: Discount, c: Catalog) {
   const on =
     t.type === 'everything' ? 'everything'
     : t.type === 'service' ? `all of ${c.services.find((s) => s.slug === t.service)?.name ?? t.service}`
-    : t.type === 'space' ? `all of the ${c.spaces.find((s) => s.slug === t.space)?.name ?? t.space}`
+    : t.type === 'space' ? `all of ${theSpace(c.spaces.find((s) => s.slug === t.space)?.name ?? t.space)}`
     : `${t.ids.length} ${TARGET_NOUN[t.type]}${t.ids.length === 1 ? '' : 's'}`
   const when = d.startsOn && d.endsOn ? `${d.startsOn} to ${d.endsOn}` : d.startsOn ? `from ${d.startsOn}` : d.endsOn ? `until ${d.endsOn}` : 'no end date'
   return `${off} ${on} · ${when}`

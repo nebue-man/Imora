@@ -80,8 +80,8 @@ export default function ServicePageView({ data }: { data: ServicePageData }) {
           <p className="sp-note">All prices are in Sri Lankan rupees and are final — no extra tax.</p>
           {service.slug === 'podcast' && (
             <p className="sp-note">
-              Running your own session? Hire the <Link href="/studio/podcast-space" className="space-link">Podcast Space</Link>{' '}
-              or the <Link href="/studio/audio-studio" className="space-link">Audio Studio</Link>.
+              Running your own session? Hire <Link href="/studio/podcast-space" className="space-link">IMORA Resonance</Link>, our podcast studio,{' '}
+              or the <Link href="/studio/audio-studio" className="space-link">Audio Recording Studio</Link>.
             </p>
           )}
         </div>

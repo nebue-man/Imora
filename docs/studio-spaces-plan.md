@@ -4,7 +4,7 @@ Agreed with the project owner on 2026-12-27. Terms are defined in `/GLOSSARY.md`
 
 ## Scope
 
-- **Four Spaces, always:** Infinity Room, Audio Studio, Podcast Space, Color Wall. The Admin edits what is inside each one, not the list. All four can be hired now, and all four are independent: different customers can use them at the same time.
+- **Four Spaces, always:** Infinity Wall Studio, Audio Recording Studio, IMORA Resonance, IMORA Chromatic (called Infinity Room, Audio Studio, Podcast Space and Color Wall until 2026-12-29). The Admin edits what is inside each one, not the list. All four can be hired now, and all four are independent: different customers can use them at the same time.
 - **Hire or Service?** In a Space the customer runs their own session. If Imora's team produces it, it is a Service on the Photography side. The Podcast Space and Audio Studio pages and the Podcast & Audio Production page link to each other. "Audio recording" stays a Sub-service because our engineer runs it.
 - **No editing with a hire.** The customer leaves with raw recordings. Editing is sold as a Service.
 
@@ -20,19 +20,19 @@ Agreed with the project owner on 2026-12-27. Terms are defined in `/GLOSSARY.md`
 - Each Space has an **Hourly price** (the customer picks the hours) and its own **Studio packages** (set hours plus Inclusions at one Price).
 - Discounts work on Spaces: "everything" includes them, and a Discount can target one Space or chosen Studio packages. Points and Rewards already cover both sides.
 
-Placeholders, until the owner sets the real ones:
+Names, prices and inclusions from the owner, 2026-12-29. The page addresses keep the earlier names. The 1-hour "Basic" is the Hourly price, so a customer can take more hours at that rate; "with cameras" adds three cameras.
 
-| Space | Per hour (LKR) | Studio package 1 | Studio package 2 |
-|---|---|---|---|
-| Infinity Room | 10,000 | Half day: 4 hours, lighting kit, 45,000 | Full day: 8 hours, lighting kit, studio assistant, 85,000 |
-| Audio Studio | 8,000 | Voice session: 2 hours, microphone, headphones, 18,000 | Album day: 8 hours, full microphone set, 60,000 |
-| Podcast Space | 12,000 | Episode: 2 hours, 3 cameras, 4 microphones, 28,000 | Series day: 8 hours, 3 cameras, 4 microphones, 90,000 |
-| Color Wall | 6,000 | Quick shoot: 2 hours, 1 wall colour, 15,000 | Half day: 4 hours, 2 wall colours, 28,000 |
+| Space (address) | Basic, per hour (LKR) | Studio packages |
+|---|---|---|
+| Infinity Wall Studio (`infinity-room`) | 6,000 | Creator: 3 hours, 15,000. Full Day: 8 hours, 25,000 |
+| Audio Recording Studio (`audio-studio`) | 4,000 | None |
+| IMORA Resonance (`podcast-space`) | 5,000 | Creator: 3 hours, 12,000. Pro: 5 hours, 20,000. With cameras: Basic 1 hour 10,000, Creator 20,000, Pro 35,000 |
+| IMORA Chromatic (`color-wall`) | 3,000 | Creator: 2 hours, 5,500. Pro: 5 hours, 12,500. Full Day: 8 hours, 20,000 |
 
 ## Calendar rules
 
 - Open every day, 8 am to 8 pm, the same for all Spaces. The owner can change the hours and close single days.
-- Whole hours, starting on the hour. Shortest hire 2 hours, longest one opening day. More days are separate lines.
+- Whole hours, starting on the hour. Shortest hire 1 hour (2 until 2026-12-29), longest one opening day. More days are separate lines.
 - 30 minutes between customers, so the next start is on the following hour.
 - Booked at least 24 hours and at most 90 days ahead.
 - The Studio calendar in the Admin is the master. The owner adds phone bookings, maintenance and Imora's own shoots to it.

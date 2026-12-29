@@ -4,6 +4,7 @@ import { slotsBetween, studioHours } from '@/lib/calendar/db'
 import { cellAt, hourLabel, isClosed, slotLabel, timeText, weekOf } from '@/lib/calendar/rules'
 import { addDays, formatDay, isDay, todayInColombo, utcDate } from '@/lib/services/day'
 import { loadCatalog } from '@/lib/services/repo'
+import { theSpace } from '@/lib/spaces/types'
 import { AdminBar } from '@/components/admin/AdminBar'
 
 const NOTES: Record<string, string> = { saved: 'Saved.', removed: 'Removed. The time is free again.' }
@@ -88,7 +89,7 @@ export default async function CalendarAdminPage({ searchParams }: { searchParams
                     if (!canAdd || h < studio.opens || h >= studio.closes) return <td key={s.slug} className="is-shut" />
                     return (
                       <td key={s.slug}>
-                        <Link className="ad-free" href={`/admin/calendar/slots/new?day=${day}&space=${s.slug}&start=${h}`} aria-label={`Add a phone booking in the ${s.name} at ${hourLabel(h)}`}>+</Link>
+                        <Link className="ad-free" href={`/admin/calendar/slots/new?day=${day}&space=${s.slug}&start=${h}`} aria-label={`Add a phone booking in ${theSpace(s.name)} at ${hourLabel(h)}`}>+</Link>
                       </td>
                     )
                   }

@@ -62,7 +62,7 @@ test('a held time is refused to the next customer, who is told which one, and no
 
 test('visitors can’t hold a time too soon, too far ahead, outside opening hours or on a closed day', async () => {
   await closeDay({ day: addDays(DAY, 1), note: '' })
-  const bad = [at(10, 12, { day: todayInColombo() }), at(10, 12, { day: addDays(todayInColombo(), 91) }), at(6, 8), at(10, 11), at(10, 12, { day: addDays(DAY, 1) })]
+  const bad = [at(10, 12, { day: todayInColombo() }), at(10, 12, { day: addDays(todayInColombo(), 91) }), at(6, 8), at(10, 10), at(10, 12, { day: addDays(DAY, 1) })]
   for (const time of bad) assert.equal((await other([time])).ok, false, JSON.stringify(time))
 })
 

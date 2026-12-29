@@ -9,7 +9,19 @@ export function isSpaceSlug(s: string): s is SpaceSlug {
 }
 
 /** The shortest hire. The longest is one opening day (longestHire in calendar/rules.ts). */
-export const MIN_HOURS = 2
+export const MIN_HOURS = 1
+
+/** "1 hour", "3 hours" */
+export const hoursText = (n: number) => `${n} hour${n === 1 ? '' : 's'}`
+
+/** What a Space is, where its name alone doesn't say. */
+export const SPACE_KIND: Partial<Record<SpaceSlug, string>> = {
+  'podcast-space': 'Podcast Studio',
+  'color-wall': 'Colour Backdrop Studio',
+}
+
+/** A Space's name inside a sentence: "the Infinity Wall Studio", but "IMORA Chromatic". */
+export const theSpace = (name: string) => (name.startsWith('IMORA ') ? name : `the ${name}`)
 
 /** Which part of the cover photo to keep where it is cropped narrow. */
 export const COVER_FOCUSES = ['left', 'center', 'right'] as const

@@ -33,8 +33,8 @@ test('blocked time needs no name, and can be a single hour', () => {
   assert.deepEqual([r.value.customerName, r.value.phone, r.value.note], ['', null, 'Painting'])
 })
 
-test('a customer’s hire is at least 2 hours, inside the opening hours, on a day the studio is open', () => {
-  assert.match(errorsOf({ endHour: '11' }).endHour, /2 hours/)
+test('a customer’s hire is at least 1 hour, inside the opening hours, on a day the studio is open', () => {
+  assert.deepEqual(errorsOf({ endHour: '11' }), {})
   assert.ok(errorsOf({ endHour: '10' }).endHour)
   assert.ok(errorsOf({ startHour: '7' }).startHour)
   assert.ok(errorsOf({ endHour: '21' }).endHour)
@@ -81,7 +81,7 @@ test('a week runs from Monday to Sunday', () => {
 
 test('opening hours are whole hours with room for the shortest hire', () => {
   assert.deepEqual(parseOpeningHours({ opens: '9', closes: '24' }), { ok: true, value: { opens: 9, closes: 24 } })
-  for (const [opens, closes] of [['9', '10'], ['20', '8'], ['9', '25'], ['0', '24'], ['', '20'], ['-1', '20']]) {
+  for (const [opens, closes] of [['9', '9'], ['20', '8'], ['9', '25'], ['0', '24'], ['', '20'], ['-1', '20']]) {
     assert.equal(parseOpeningHours({ opens, closes }).ok, false, `${opens} to ${closes}`)
   }
 })

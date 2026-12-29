@@ -6,7 +6,7 @@
 
 **Studio side** — Imora's four **Spaces**, hired out to customers ("Studio Hire"). The customer runs their own session. If Imora's team does the producing, it is a **Service** on the Photography side instead.
 
-**Space** — One of the four areas of the studio that a customer can hire: Infinity Room, Audio Studio, Podcast Space and Color Wall. Each Space is hired separately.
+**Space** — One of the four areas of the studio that a customer can hire: the Infinity Wall Studio, the Audio Recording Studio, IMORA Resonance (podcasts) and IMORA Chromatic (colour backdrops). Each Space is hired separately.
 _Avoid_: room, facility, area
 
 **Space page** — A page for one **Space**. It shows the Space, its **Hourly price** and its **Studio packages**.

@@ -7,7 +7,7 @@ import { hourLabel, slotLabel, whenText, type Slot, type StudioHours } from '@/l
 import { displayPhone } from '@/lib/members/phone'
 import { formatDay, isDay, todayInColombo } from '@/lib/services/day'
 import { loadCatalog } from '@/lib/services/repo'
-import { MIN_HOURS } from '@/lib/spaces/types'
+import { hoursText, MIN_HOURS, theSpace } from '@/lib/spaces/types'
 import { AdminBar } from '@/components/admin/AdminBar'
 import { ActionForm, FieldError } from '@/components/admin/ActionForm'
 import { SelectField, TextField } from '@/components/admin/fields'
@@ -27,7 +27,7 @@ function MoveSlot({ slot, spaceName, studio }: { slot: Slot; spaceName: string; 
       <ActionForm action={moveSlotAction.bind(null, slot.id)} submitLabel="Move">
         <div className="ad-row">
           <TextField name="day" label="Day" type="date" defaultValue={slot.day} />
-          <SelectField name="startHour" label="From" defaultValue={slot.startHour} options={starts} hint={`It stays ${length} hours in the ${spaceName}, because the price was agreed for that.`} />
+          <SelectField name="startHour" label="From" defaultValue={slot.startHour} options={starts} hint={`It stays ${hoursText(length)} in ${theSpace(spaceName)}, because the price was agreed for that.`} />
         </div>
         <TextField name="note" label="Note (optional)" defaultValue={slot.note} hint="Only you see this." />
       </ActionForm>
@@ -91,7 +91,7 @@ export default async function SlotAdminPage({
           <TextField name="day" label="Day" type="date" defaultValue={day} />
           <div className="ad-row">
             <SelectField name="startHour" label="From" defaultValue={start} options={hours.slice(0, -1)} />
-            <SelectField name="endHour" label="Until" defaultValue={end} options={hours.slice(1)} hint={state === 'blocked' ? undefined : `At least ${MIN_HOURS} hours.`} />
+            <SelectField name="endHour" label="Until" defaultValue={end} options={hours.slice(1)} hint={state === 'blocked' ? undefined : `At least ${hoursText(MIN_HOURS)}.`} />
           </div>
           {state === 'confirmed' && (
             <div className="ad-row">

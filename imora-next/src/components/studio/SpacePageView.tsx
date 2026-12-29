@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { waHref } from '@/lib/constants'
 import { Offers } from '@/components/services/Pricing'
 import { MAX_DAYS_AHEAD } from '@/lib/calendar/rules'
-import { COVER_POSITION, MIN_HOURS, spaceEnquiry, type SpacePageData, type SpaceSlug } from '@/lib/spaces'
+import { COVER_POSITION, hoursText, MIN_HOURS, spaceEnquiry, theSpace, type SpacePageData, type SpaceSlug } from '@/lib/spaces'
 import HireSpace from './HireSpace'
 import PodcastSetup from './PodcastSetup'
 import SpaceViewerLazy from './SpaceViewerLazy'
@@ -39,7 +39,7 @@ export default function SpacePageView({ data }: { data: SpacePageData }) {
         <div className="container">
           <div className="sp-head">
             <h2>Hire it</h2>
-            <p>{opening} The shortest hire is {MIN_HOURS} hours. Book from one day to {MAX_DAYS_AHEAD} days ahead.</p>
+            <p>{opening} The shortest hire is {hoursText(MIN_HOURS)}. Book from one day to {MAX_DAYS_AHEAD} days ahead.</p>
           </div>
           <HireSpace space={space} packages={packages} askHref={askHref} />
           <p className="sp-note">
@@ -54,7 +54,7 @@ export default function SpacePageView({ data }: { data: SpacePageData }) {
       </section>
 
       {photos.length > 0 && (
-        <section className="sp-section" aria-label={`Photos of the ${space.name}`}>
+        <section className="sp-section" aria-label={`Photos of ${theSpace(space.name)}`}>
           <div className="container sp-photos">
             {photos.map((url, i) => (
               <div className="sp-photo" key={url}>
@@ -77,7 +77,7 @@ export default function SpacePageView({ data }: { data: SpacePageData }) {
 
       {space.slug === 'podcast-space' && <PodcastSetup />}
 
-      <StudioCta title={<>Ready to hire<br />the {space.name}?</>} href={askHref} />
+      <StudioCta title={<>Ready to hire<br />{theSpace(space.name)}?</>} href={askHref} />
     </main>
   )
 }

@@ -602,6 +602,7 @@ a.svc-card:hover .svc-card-go b{transform:translateX(5px);}
 .space-panel:focus-visible{outline:2px solid var(--gold);outline-offset:-4px;}
 .space-panel-in{position:relative;z-index:2;width:100%;padding:0 40px 9vh;}
 .space-panel h2{font-family:'Inter',sans-serif;font-weight:300;font-size:clamp(26px,2.5vw,42px);letter-spacing:-0.03em;}
+.space-panel-kind{display:block;margin-bottom:10px;font-size:14px;color:rgba(244,237,227,.82);}
 .space-panel-more{display:grid;grid-template-rows:1fr;}
 .space-panel-more > div{overflow:hidden;min-height:0;}
 .space-panel p{padding-top:14px;max-width:34ch;font-size:15px;line-height:1.6;color:rgba(244,237,227,.82);}
@@ -799,6 +800,8 @@ footer{border-top:1px solid var(--line);padding:70px 0 40px;} /* taste-skill-ign
 .sp-head p{max-width:360px;color:var(--muted);font-size:15px;line-height:1.7;}
 
 .sp-packages{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:22px;}
+/* Four ways to hire a Space: two rows of two, not three and one. */
+@media (min-width:901px){.sp-packages:has(+ .hire):has(> :nth-child(4):last-child){grid-template-columns:repeat(2,1fr);}}
 .sp-package{display:flex;flex-direction:column;gap:18px;padding:30px 30px 28px;border:1px solid var(--line);
   border-radius:6px;background:var(--bg-alt);}
 .sp-package-top{display:flex;justify-content:space-between;align-items:baseline;gap:16px;}
