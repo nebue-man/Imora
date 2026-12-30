@@ -1,7 +1,6 @@
 'use client'
 import { useEffect, useRef } from 'react'
 import Image from 'next/image'
-import Link from 'next/link'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 
@@ -94,7 +93,6 @@ export default function FramesInMotionSection() {
           <h2 className="motion-t motion-t2" ref={t2Ref}>Motion</h2>
           <p className="motion-mid">Exploring light through<br />daily practice.</p>
           <p className="motion-note">Tests, outtakes and frame studies shared openly as part of how we work.</p>
-          <Link href="#" className="motion-link">View the journal <span>&rarr;</span></Link>
           <div className="wheel" ref={wheelRef}>
             {WHEEL_IMAGES.map((src, i) => (
               <div className="wcard" key={i}>
@@ -115,7 +113,6 @@ export default function FramesInMotionSection() {
         </div>
         <div className="mgrid-foot">
           <p>Tests, outtakes and frame studies shared openly as part of how we work.</p>
-          <Link href="#">View the journal <span>&rarr;</span></Link>
         </div>
       </section>
     </>
