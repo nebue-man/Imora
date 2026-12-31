@@ -3,14 +3,13 @@ import { useEffect, useRef, useState } from 'react'
 import Image from 'next/image'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
-import ProjectGallery, { ProjectTitle, type Project } from './ProjectGallery'
+import ProjectGallery, { type Project } from './ProjectGallery'
 
 // The owner's own photos. The first is the card and should be landscape; the gallery
-// shows them all in this order. The titles are ours: they name no clients.
+// shows them all in this order. The titles are kinds of work, named and ordered by the owner.
 const works: Project[] = [
   {
-    title: 'A Wedding in White',
-    look: 'romance',
+    title: 'Weddings',
     desc: 'Bridal portraits in soft light, and a dance at the reception.',
     photos: [
       { src: '/photos/wedding-1.jpg', alt: 'The couple leaning over a balcony' },
@@ -24,9 +23,8 @@ const works: Project[] = [
     ],
   },
   {
-    title: 'By the Water',
-    look: 'water',
-    desc: 'A pre-shoot among tall trees and still water.',
+    title: 'Pre-Shoots',
+    desc: 'Couples among tall trees and still water.',
     photos: [
       { src: '/photos/lake-1.jpg', alt: 'The couple holding hands, reflected in the water' },
       { src: '/photos/lake-2.jpg', alt: 'The couple on a garden bench' },
@@ -39,22 +37,7 @@ const works: Project[] = [
     ],
   },
   {
-    title: 'City Lights',
-    look: 'city',
-    desc: 'A pre-shoot after dark, lit by the city.',
-    photos: [
-      { src: '/photos/city-1.jpg', alt: 'The couple by the water at night' },
-      { src: '/photos/city-2.jpg', alt: 'The couple on a railing under neon lights' },
-      { src: '/photos/city-3.jpg', alt: 'The couple walking hand in hand' },
-      { src: '/photos/city-4.jpg', alt: 'The couple on the waterfront, in black and white' },
-      { src: '/photos/city-5.jpg', alt: 'The couple leaning on an old railing' },
-      { src: '/photos/city-6.jpg', alt: 'The couple dancing under strings of light' },
-      { src: '/photos/city-7.jpg', alt: 'The couple on a street at night' },
-    ],
-  },
-  {
-    title: 'On Stage',
-    look: 'stage',
+    title: 'Events',
     desc: 'Concerts, dance and live shows.',
     photos: [
       { src: '/photos/stage-1.jpg', alt: 'Dancers on stage in front of coloured lights' },
@@ -64,6 +47,19 @@ const works: Project[] = [
       { src: '/photos/stage-5.jpg', alt: 'A dancer in a yellow dress' },
       { src: '/photos/stage-6.jpg', alt: 'A singer in blue stage light' },
       { src: '/photos/stage-7.jpg', alt: 'A singer with both arms raised' },
+    ],
+  },
+  {
+    title: 'Fashion',
+    desc: 'Styled portraits after dark, lit by the city.',
+    photos: [
+      { src: '/photos/city-1.jpg', alt: 'The couple by the water at night' },
+      { src: '/photos/city-2.jpg', alt: 'The couple on a railing under neon lights' },
+      { src: '/photos/city-3.jpg', alt: 'The couple walking hand in hand' },
+      { src: '/photos/city-4.jpg', alt: 'The couple on the waterfront, in black and white' },
+      { src: '/photos/city-5.jpg', alt: 'The couple leaning on an old railing' },
+      { src: '/photos/city-6.jpg', alt: 'The couple dancing under strings of light' },
+      { src: '/photos/city-7.jpg', alt: 'The couple on a street at night' },
     ],
   },
 ]
@@ -120,7 +116,7 @@ export default function HorizontalWorkSection() {
                 style={{ width: '100%', height: '100%', objectFit: 'cover' }}
               />
             </figure>
-            <h3><ProjectTitle title={w.title} look={w.look} /></h3>
+            <h3>{w.title}</h3>
             <div className="hwork-meta">
               <p>{w.desc}</p>
               <button type="button" onClick={() => setOpen(w)} aria-label={`Explore project: ${w.title}`}>

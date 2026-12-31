@@ -705,66 +705,68 @@ body .gallery .gallery-btn:hover{border-color:var(--gold);}
 }
 .space-link{color:var(--gold);text-decoration:underline;text-underline-offset:4px;}
 
-/* ---------- VIDEOGRAPHY / SHOWREEL ---------- */
-.reel{padding:130px 0;background:var(--bg-alt);}
-.reel-head{display:flex;justify-content:space-between;align-items:flex-end;gap:40px;flex-wrap:wrap;margin-bottom:52px;}
-.reel-head h2{font-size:clamp(32px,4.5vw,56px);max-width:14ch;font-style:italic;}
-.reel-head p{max-width:390px;color:var(--muted);font-size:15px;line-height:1.7;}
-
-/* the player frame — 16:9, click to play */
-.reel-stage{
-  position:relative;aspect-ratio:16/9;overflow:hidden;border-radius:6px;
-  border:1px solid var(--line);background:#08080a;cursor:pointer;
+/* ---------- OUR FILMS ----------
+   Full-screen cards that pin one over another. The list's ::after holds the last one for a moment.
+   lvh, so no gap opens when a phone hides its address bar; --bar keeps the words above that bar. */
+.films{--edge:max(32px,calc((100% - 1176px)/2));--bar:calc(100lvh - 100svh);background:var(--bg);}
+.films-head{position:absolute;z-index:4;top:116px;left:var(--edge);right:var(--edge);display:flex;align-items:flex-end;justify-content:space-between;gap:12px 40px;pointer-events:none;}
+.films-head h2{font-weight:400;font-size:clamp(42px,5.6vw,80px);letter-spacing:-0.045em;line-height:1.02;}
+.films-head p{font-size:17px;line-height:1.5;color:rgba(244,237,227,.9);}
+.films-stack{list-style:none;}
+.films-stack::after{content:'';display:block;height:24svh;}
+.films-card{position:sticky;top:0;height:100lvh;}
+.films-card button{--dim:0;position:relative;display:block;width:100%;height:100%;overflow:hidden;border:0;padding:0;background:var(--bg-alt);color:var(--cream);font:inherit;text-align:left;cursor:pointer;}
+.films-card img{object-fit:cover;object-position:50% 35%;transition:transform 1s cubic-bezier(.2,.7,.2,1);}
+.films-card button:hover img{transform:scale(1.02);}
+.films-card video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 35%;opacity:0;transition:opacity .35s;}
+.films-card video.is-on{opacity:1;}
+.films-card button::before{content:'';position:absolute;z-index:1;inset:0;background:linear-gradient(0deg,rgba(5,5,6,.82) 0%,rgba(5,5,6,.4) 20%,transparent 42%),linear-gradient(180deg,rgba(5,5,6,.86) 0%,rgba(5,5,6,.5) 18%,transparent 38%);}
+.films-card button::after{content:'';position:absolute;z-index:3;inset:0;background:var(--bg);opacity:var(--dim);}
+.films-title{position:absolute;z-index:2;left:calc(var(--edge) + 88px);bottom:calc(var(--bar) + 52px);right:110px;font-size:clamp(34px,5vw,76px);line-height:1.05;letter-spacing:-0.045em;}
+.films-play{position:absolute;z-index:2;left:var(--edge);bottom:calc(var(--bar) + 60px);width:64px;height:64px;border:1px solid rgba(244,237,227,.6);border-radius:50%;background:rgba(5,5,6,.5);transition:background .3s,border-color .3s,color .3s;}
+.films-play::before{content:'';position:absolute;left:25px;top:21px;border-left:17px solid currentColor;border-block:10px solid transparent;}
+.films-card button:hover .films-play,.films-card button:focus-visible .films-play{background:var(--gold);border-color:var(--gold);color:var(--bg);}
+.films-card button:focus-visible{outline:2px solid var(--gold);outline-offset:-6px;}
+.gallery-stage video{position:absolute;inset:0;margin:auto;width:100%;height:auto;max-height:100%;object-fit:contain;background:var(--bg);}
+.gallery-stage video:focus-visible{outline:2px solid var(--gold);outline-offset:3px;}
+@media(max-width:900px){
+  .films{--edge:16px;}
+  .films-head{top:90px;flex-direction:column;align-items:flex-start;}
+  .films-title{left:84px;bottom:calc(var(--bar) + 34px);right:84px;}
+  .films-play{bottom:calc(var(--bar) + 26px);width:52px;height:52px;}
+  .films-play::before{left:20px;top:17px;border-left-width:14px;border-block-width:8px;}
 }
-.reel-stage img,.reel-stage video,.reel-stage iframe{
-  width:100%;height:100%;object-fit:cover;display:block;border:0;
-}
-.reel-poster{position:absolute;inset:0;}
-.reel-poster img{filter:grayscale(30%) brightness(.55);transition:transform 1.2s cubic-bezier(.2,.7,.2,1),filter .6s ease;}
-.reel-stage:hover .reel-poster img{transform:scale(1.04);filter:grayscale(0%) brightness(.68);}
-.reel-veil{
-  position:absolute;inset:0;z-index:1;pointer-events:none;
-  background:linear-gradient(180deg,rgba(5,5,6,.15) 0%,rgba(5,5,6,.72) 100%); /* taste-skill-ignore: photo scrim */
-}
-.reel-play{
-  position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:2;
-  width:clamp(76px,8vw,110px);aspect-ratio:1;border-radius:50%;
-  border:1px solid rgba(244,237,227,.5);background:rgba(10,10,12,.35);
-  display:flex;align-items:center;justify-content:center;
-  transition:background .35s ease,border-color .35s ease,transform .35s ease;
-}
-.reel-stage:hover .reel-play{background:var(--gold);border-color:var(--gold);transform:translate(-50%,-50%) scale(1.06);}
-.reel-play::after{
-  content:'';border-style:solid;border-width:11px 0 11px 18px;
-  border-color:transparent transparent transparent var(--cream);
-  margin-left:5px;transition:border-color .35s ease;
-}
-.reel-stage:hover .reel-play::after{border-left-color:var(--bg);}
-.reel-caption{
-  position:absolute;left:28px;bottom:24px;z-index:2;pointer-events:none;
-  font-size:11.5px;letter-spacing:.16em;text-transform:uppercase;color:rgba(244,237,227,.86);
-}
-.reel-note{
-  margin-top:16px;font-size:12.5px;color:var(--muted);letter-spacing:.02em;
+@media(prefers-reduced-motion:reduce){
+  .films-card{position:static;}
+  .films-stack::after{display:none;}
+  .films-card img,.films-card button:hover img{transition:none;transform:none;}
 }
 
-/* the three video offerings */
-.reel-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;margin-top:70px;}
-.reel-card{
-  border:1px solid var(--line);background:var(--bg);padding:34px 30px 30px;
-  min-height:250px;display:flex;flex-direction:column;
+/* ---------- NEXT MEMORY ----------
+   Eight tiles around an empty middle cell where the small headline starts (MemorySection.tsx).
+   Without motion the section is one screen with the headline and button only. */
+.memory{background:var(--bg);}
+.memory-end{position:absolute;top:0;}
+.memory-stage{position:relative;height:100svh;min-height:480px;overflow:hidden;display:grid;justify-content:center;gap:18px;padding:84px 0;
+  grid-template-columns:minmax(0,320px) minmax(0,400px) minmax(0,320px);grid-template-rows:repeat(3,minmax(0,1fr));
+  background:radial-gradient(ellipse at center,rgba(201,167,106,.1) 0%,transparent 62%);}
+.memory-cell{grid-area:2/2;}
+.memory-tile{position:relative;overflow:hidden;visibility:hidden;will-change:transform;}
+.memory-tile img{object-fit:cover;object-position:50% 30%;}
+/* Keeps the menu readable while photos pass behind it. */
+.memory-stage::before{content:'';position:absolute;z-index:1;inset:0 0 auto;height:150px;background:linear-gradient(180deg,rgba(5,5,6,.92) 30%,transparent);pointer-events:none;}
+.memory-words{position:absolute;z-index:1;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;pointer-events:none;}
+.memory-words h2{font-size:clamp(36px,8.4vw,132px);font-style:italic;letter-spacing:-0.045em;line-height:1.08;white-space:nowrap;}
+.memory-words .btn{position:absolute;top:calc(50% + clamp(36px,8.4vw,132px)*1.08 + 40px);pointer-events:auto;}
+@media(max-width:1100px){.memory-stage{padding-inline:24px;}}
+@media(max-width:700px){
+  .memory-stage{gap:12px;padding:84px 16px 40px;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr minmax(110px,.9fr) 1fr 1fr;}
+  .memory-cell{grid-area:3/1/auto/span 2;}
 }
-.reel-card .num{font-size:11px;letter-spacing:.16em;color:var(--gold);margin-bottom:auto;}
-.reel-card h3{font-family:'Inter',sans-serif;font-weight:400;font-size:21px;letter-spacing:-0.02em;margin:32px 0 10px;font-style:normal;}
-.reel-card p{font-size:14px;line-height:1.6;color:var(--muted);}
-.reel-card ul{list-style:none;margin-top:16px;}
-.reel-card li{
-  font-size:12.5px;color:rgba(244,237,227,.6);padding:6px 0;
-  border-top:1px solid var(--line); /* taste-skill-ignore: list item rows */
-}
-@media(max-width:980px){
-  .reel-grid{grid-template-columns:1fr;}
-  .reel{padding:90px 0;}
+@media(prefers-reduced-motion:no-preference){
+  .memory{height:340svh;}
+  .memory-end{top:calc(100% - 100svh);}
+  .memory-stage{position:sticky;top:0;}
 }
 
 /* ---------- SECTION TYPE ----------
@@ -785,40 +787,23 @@ body .gallery .gallery-btn:hover{border-color:var(--gold);}
 .kf-num{font-size:clamp(60px,5.6vw,84px);line-height:.85;}
 .kf-circle{font-size:clamp(48px,4.8vw,72px);}
 
-/* Selected work: every title is set like its pictures. Used by the cards and the gallery. */
+/* Selected work */
 .hwork-lead h2{font-size:clamp(38px,4.1vw,64px);letter-spacing:-0.045em;line-height:1.05;}
-.hwork-item h3{min-height:60px;display:flex;align-items:flex-end;}
-.work-title{position:relative;display:inline-block;white-space:nowrap;line-height:1;}
-.work-romance{font-style:italic;font-size:clamp(32px,3vw,46px);letter-spacing:-0.04em;}
-.work-water{font-size:clamp(32px,3vw,46px);letter-spacing:-0.04em;}
-.work-city{font-size:clamp(34px,3.2vw,48px);letter-spacing:-0.045em;word-spacing:.04em;}
-.work-stage{font-size:clamp(34px,3.2vw,48px);letter-spacing:-0.04em;word-spacing:.06em;}
-/* "By the Water" stands on its own reflection. */
-.work-water::after{
-  content:attr(data-title);content:attr(data-title) / '';
-  position:absolute;left:0;top:78%;transform:scaleY(-.62);transform-origin:50% 50%;opacity:.34;pointer-events:none;
-  -webkit-mask-image:linear-gradient(0deg,#000 10%,transparent 78%);mask-image:linear-gradient(0deg,#000 10%,transparent 78%);
-}
-.hwork-item h3:has(.work-water){margin-bottom:26px;}
+.hwork-item h3{font-style:normal;font-size:clamp(34px,3.2vw,48px);letter-spacing:-0.04em;line-height:1;}
 .hwork-item .hwork-meta{margin-top:16px;}
-.gallery-head h2{min-height:48px;display:flex;align-items:center;}
-.gallery-head .work-title{font-size:clamp(26px,2.4vw,34px);}
+.gallery-head h2{font-style:normal;font-size:clamp(26px,2.4vw,34px);letter-spacing:-0.04em;line-height:1;}
 
 /* Frames in Motion */
 .motion-t{letter-spacing:-0.05em;}
 
-/* Video: the line stands still until its last word, which leans into a run. */
-.reel-head h2{font-style:normal;font-size:clamp(38px,5.2vw,74px);letter-spacing:-0.045em;line-height:1.02;}
-.reel-head h2 em{font-style:italic;}
-
 /* Closing line: the memory is a photograph, seen through the letters. */
 .cta h2{letter-spacing:-0.045em;}
-.cta .cta-photo{
+.cta-photo{
   background:linear-gradient(rgba(244,237,227,.55),rgba(244,237,227,.55)),url('/photos/service-podcast.jpg') 50% 42%/cover;
   -webkit-background-clip:text;background-clip:text;color:transparent;
   padding:0 .08em .14em;-webkit-box-decoration-break:clone;box-decoration-break:clone;
 }
-@media(forced-colors:active){.cta .cta-photo{background:none;color:CanvasText;}}
+@media(forced-colors:active){.cta-photo{background:none;color:CanvasText;}}
 
 /* ---------- WHATSAPP ---------- */
 .wa-float{

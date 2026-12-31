@@ -9,7 +9,7 @@ import KeyFactsSection from '@/components/photography/KeyFactsSection'
 import HorizontalWorkSection from '@/components/photography/HorizontalWorkSection'
 import FramesInMotionSection from '@/components/photography/FramesInMotionSection'
 import VideoSection from '@/components/photography/VideoSection'
-import CtaSection from '@/components/photography/CtaSection'
+import MemorySection from '@/components/photography/MemorySection'
 import Footer from '@/components/shared/Footer'
 
 const navItems = [
@@ -32,7 +32,7 @@ export default function PhotographyView({ services }: { services: ServiceCard[] 
         <HorizontalWorkSection />
         <FramesInMotionSection />
         <VideoSection />
-        <CtaSection />
+        <MemorySection />
         <Footer
           tagline="Photography, video, podcast and audio, post-production, social media and live events — based in Sri Lanka."
           colTwoTitle="Work"
