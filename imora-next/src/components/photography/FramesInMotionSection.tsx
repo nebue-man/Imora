@@ -4,27 +4,21 @@ import Image from 'next/image'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 
-const WHEEL_IMAGES = [
-  'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=600&q=80',
-  'https://images.unsplash.com/photo-1522673607200-164d1b6ce486?auto=format&fit=crop&w=600&q=80',
-  'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=600&q=80',
-  'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=600&q=80',
-  'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&w=600&q=80',
-  'https://images.unsplash.com/photo-1487412947147-5cebf100ffc2?auto=format&fit=crop&w=600&q=80',
-  'https://images.unsplash.com/photo-1500534623283-312aade485b7?auto=format&fit=crop&w=600&q=80',
-  'https://images.unsplash.com/photo-1529636798458-92182e662485?auto=format&fit=crop&w=600&q=80',
-  'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=600&q=80',
-  'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=600&q=80',
+const FRAMES = [
+  { src: '/photos/frame-1.jpg', alt: 'A couple holding hands on a garden path' },
+  { src: '/photos/frame-2.jpg', alt: 'A conference hall during a stage show' },
+  { src: '/photos/frame-3.jpg', alt: 'A couple in front of a wooden door' },
+  { src: '/photos/frame-4.jpg', alt: 'A portrait on a blue studio set' },
+  { src: '/photos/frame-5.jpg', alt: 'A couple having a picnic by the water' },
+  { src: '/photos/frame-6.jpg', alt: 'A studio portrait with a white tulip' },
+  { src: '/photos/frame-7.jpg', alt: 'A portrait against a bamboo screen' },
+  { src: '/photos/frame-8.jpg', alt: 'A guitarist clapping on stage' },
+  { src: '/photos/frame-9.jpg', alt: 'A couple laughing on a picnic blanket' },
+  { src: '/photos/frame-10.jpg', alt: 'A wedding couple, close up' },
 ]
 
-const MGRID_IMAGES = [
-  'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1522673607200-164d1b6ce486?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1487412947147-5cebf100ffc2?auto=format&fit=crop&w=800&q=80',
-]
+/** The grid below the wheel shows the first six again. */
+const GRID_FRAMES = FRAMES.slice(0, 6)
 
 export default function FramesInMotionSection() {
   const sectionRef = useRef<HTMLElement>(null)
@@ -94,9 +88,9 @@ export default function FramesInMotionSection() {
           <p className="motion-mid">Exploring light through<br />daily practice.</p>
           <p className="motion-note">Tests, outtakes and frame studies shared openly as part of how we work.</p>
           <div className="wheel" ref={wheelRef}>
-            {WHEEL_IMAGES.map((src, i) => (
-              <div className="wcard" key={i}>
-                <Image src={src} alt="Frame study" width={600} height={400} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+            {FRAMES.map(({ src, alt }) => (
+              <div className="wcard" key={src}>
+                <Image src={src} alt={alt} width={600} height={400} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
               </div>
             ))}
           </div>
@@ -105,9 +99,9 @@ export default function FramesInMotionSection() {
 
       <section className="mgrid">
         <div className="mgrid-in">
-          {MGRID_IMAGES.map((src, i) => (
-            <figure key={i}>
-              <Image src={src} alt="Frame study" width={800} height={600} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+          {GRID_FRAMES.map(({ src, alt }) => (
+            <figure key={src}>
+              <Image src={src} alt={alt} width={800} height={600} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
             </figure>
           ))}
         </div>

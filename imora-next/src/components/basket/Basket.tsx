@@ -4,7 +4,7 @@ import { markSent, parseTried, pointsWithout, prepareAfterHold, saveBooking, tak
 import type { Contact } from '@/lib/bookings/validate'
 import { whenText } from '@/lib/calendar/rules'
 import { rewardLabel, type MemberSummary } from '@/lib/rewards/rules'
-import { lineKey } from '@/lib/services/basket'
+import { lineKey, pricedPart } from '@/lib/services/basket'
 import { formatLKR } from '@/lib/services/pricing'
 import { WA_NUMBER } from '@/lib/constants'
 import { useStudioTimes } from '@/components/studio/useStudioTimes'
@@ -143,6 +143,7 @@ export default function Basket() {
   const level = (points?.signedIn && points.levels.find((l) => l.id === send?.levelId)) || null
   const href = `https://wa.me/${WA_NUMBER}${send ? `?text=${encodeURIComponent(send.message)}` : ''}`
 
+  const priced = pricedPart(basket)
   const hires = basket.items.some((i) => i.slot)
   const isHeld = kept !== null && standing === 'held' && kept.send.ref === send?.ref
   const isConfirmed = standing === 'confirmed'
@@ -249,7 +250,7 @@ export default function Basket() {
         )}
 
         {!ready && lines.length > 0 ? (
-          <p className="bk-empty">Loading today’s prices…</p>
+          <p className="bk-empty">Loading your basket…</p>
         ) : basket.items.length === 0 ? (
           <>
             <p className="bk-empty">Nothing here yet. Add services and packages, or pick a time in one of our studio Spaces.</p>
@@ -271,7 +272,7 @@ export default function Basket() {
                       Remove
                     </button>
                   </div>
-                  <div className="bk-item-bottom">
+                  {(i.repeatable || i.lineFinal !== null) && <div className="bk-item-bottom">
                     {i.repeatable ? (
                       <QuantityControl
                         name={i.name}
@@ -281,12 +282,14 @@ export default function Basket() {
                     ) : (
                       <span />
                     )}
-                    <span className="bk-line-price">
-                      {i.discount && <s>{formatLKR(i.lineOriginal)}</s>}
-                      {formatLKR(i.lineFinal)}
-                      {i.discount && <em>{i.discount.name}</em>}
-                    </span>
-                  </div>
+                    {i.lineOriginal !== null && i.lineFinal !== null && (
+                      <span className="bk-line-price">
+                        {i.discount && <s>{formatLKR(i.lineOriginal)}</s>}
+                        {formatLKR(i.lineFinal)}
+                        {i.discount && <em>{i.discount.name}</em>}
+                      </span>
+                    )}
+                  </div>}
                   {i.slot && goneKeys.includes(i.key) && (
                     <OtherTimes
                       gone={i.slot}
@@ -304,7 +307,8 @@ export default function Basket() {
               ))}
             </ul>
 
-            {points && !isConfirmed && <UsePoints points={isHeld ? points : pointsWithout(kept, points) ?? points} total={basket.total} picked={level} onPick={setPickedId} onLeave={close} />}
+            {/* A Reward is a percentage off, so it needs something with a Price. */}
+            {points && !isConfirmed && priced !== 'none' && <UsePoints points={isHeld ? points : pointsWithout(kept, points) ?? points} total={basket.total} picked={level} onPick={setPickedId} onLeave={close} />}
 
             <div className="bk-foot">
               {reward && (
@@ -313,10 +317,13 @@ export default function Basket() {
                   <span>−{formatLKR(reward.off)}</span>
                 </div>
               )}
-              <div className="bk-total">
-                <span>Total</span>
-                <b>{formatLKR(send?.total ?? basket.total)}</b>
-              </div>
+              {priced !== 'none' && (
+                <div className="bk-total">
+                  <span>{priced === 'all' ? 'Total' : 'Studio total'}</span>
+                  <b>{formatLKR(send?.total ?? basket.total)}</b>
+                </div>
+              )}
+              {priced === 'some' && <p className="bk-small">We&rsquo;ll agree the price of the services on WhatsApp.</p>}
               {isHeld || isConfirmed ? (
                 heldFoot
               ) : hires ? (
@@ -328,7 +335,8 @@ export default function Basket() {
                   </a>
                   <p className="bk-small">
                     {standing === 'held' && 'This replaces the time we’re holding for you. '}
-                    We&rsquo;ll confirm your date and how to pay on WhatsApp. Nothing is charged here.
+                    We&rsquo;ll agree the price, your date and how to pay on WhatsApp. Nothing is charged here.
+                    {points?.signedIn && points.available > 0 && ' To use your Points, tell us there.'}
                   </p>
                 </>
               )}

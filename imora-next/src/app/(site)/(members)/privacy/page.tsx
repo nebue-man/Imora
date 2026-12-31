@@ -22,7 +22,7 @@ export default function PrivacyPage() {
         <li>Your name, email address and WhatsApp number, so you can sign in and so we can match your Bookings to you.</li>
         <li>Your password, stored only in a scrambled form we can’t read back.</li>
         <li>Your Points history: what you earned, spent or let expire, and when.</li>
-        <li>A record of each Booking you send us: the reference, your name and WhatsApp number, what you booked, the prices, any Reward you used and the total.</li>
+        <li>A record of each Booking you send us: the reference, your name and WhatsApp number, what you booked, any prices, any Reward you used and the total.</li>
         <li>Whether you ticked “Send me offers”. We only email offers if you did, and you can untick it on your account page at any time.</li>
         <li>If you ask to join but don’t finish: only the email address you typed, with the link we sent to it.</li>
       </ul>
@@ -30,7 +30,7 @@ export default function PrivacyPage() {
       <h2>What we keep if you book without an account</h2>
       <ul>
         <li>When you book a studio Space: your name and WhatsApp number, the Space, the day and time, the prices and the total. We need them to keep the time for you and to reach you about it. If someone books by phone, we write down the same details. We may add a short note for ourselves, such as what was agreed.</li>
-        <li>When you send any other Booking: what you booked, the prices and the total. We only get your name and number from your WhatsApp message.</li>
+        <li>When you send any other Booking: what you booked. We only get your name and number from your WhatsApp message.</li>
         <li>Your IP address, only to count attempts so nobody can flood the site with Bookings.</li>
       </ul>
       <p>The site shows other visitors which times are taken, never who has them.</p>

@@ -6,6 +6,7 @@ import { ensureWelcomeReward } from '@/lib/members/db'
 import { requireMember } from '@/lib/members/session'
 import { displayPhone } from '@/lib/members/phone'
 import { bookingsForMember } from '@/lib/bookings/db'
+import { totalText } from '@/lib/bookings/record'
 import { SLOTS_LABEL, slotsStatus, STATE_LABEL } from '@/lib/bookings/rules'
 import { whenText } from '@/lib/calendar/rules'
 import { rewardLevels } from '@/lib/rewards/db'
@@ -77,7 +78,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
               <li key={b.id}>
                 <span>
                   {b.items.map((i) => (i.quantity > 1 ? `${i.name} ×${i.quantity}` : i.name)).join(', ')}
-                  <small className="mb-ref"> · {b.ref} · {formatLKR(b.total)}{b.reward && ` with ${b.reward.percent}% Reward`}</small>
+                  <small className="mb-ref"> · {[b.ref, totalText(b)].filter(Boolean).join(' · ')}{b.reward && ` with ${b.reward.percent}% Reward`}</small>
                   {b.slots.length > 0 && b.state !== 'cancelled' && <small className="mb-ref"> · {b.slots.map(whenText).join('; ')}</small>}
                 </span>
                 <span>

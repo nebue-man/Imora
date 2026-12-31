@@ -1,18 +1,22 @@
 import type { Metadata } from 'next'
-import { Playfair_Display, Inter } from 'next/font/google'
+import { Inter, Playfair_Display } from 'next/font/google'
 import './globals.css'
 
+// The Imora wordmark only. All other text is Inter.
 const playfair = Playfair_Display({
   subsets: ['latin'],
-  weight: ['400', '500', '600'],
+  weight: '400',
   style: ['normal', 'italic'],
   variable: '--font-playfair',
   display: 'swap',
 })
 
+// The font for all text except the wordmark. Variable: every weight, and letter shapes drawn for
+// small text and for large headings (opsz). The slanted style is a real italic.
 const inter = Inter({
   subsets: ['latin'],
-  weight: ['200', '300', '400', '500', '600'],
+  style: ['normal', 'italic'],
+  axes: ['opsz'],
   variable: '--font-inter',
   display: 'swap',
 })

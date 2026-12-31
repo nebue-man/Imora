@@ -19,7 +19,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const data = await getServicePage(service)
   if (!data) return {}
   return {
-    title: `${data.service.name} — packages & prices | Imora`,
+    title: `${data.service.name} — packages & services | Imora`,
     description: data.service.description,
   }
 }

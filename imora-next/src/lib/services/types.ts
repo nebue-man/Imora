@@ -35,7 +35,7 @@ export interface SubService {
   name: string
   description: string
   inclusions: string[]
-  /** Fixed price in LKR. */
+  /** In LKR, for the Admin only: visitors never see it. */
   price: number
   /** Can be added to a Basket more than once (shows a quantity). */
   repeatable: boolean
@@ -55,7 +55,7 @@ export interface Package {
   description: string
   items: PackageItem[]
   inclusions: string[]
-  /** Fixed price in LKR. */
+  /** In LKR, for the Admin only: visitors never see it. */
   price: number
   image?: string
   visible: boolean
@@ -94,6 +94,12 @@ export interface Catalog {
   spaces: Space[]
   studioPackages: StudioPackage[]
   discounts: Discount[]
+}
+
+/** What the browser gets: everything the Basket needs, without the prices of Services. */
+export type BasketCatalog = Omit<Catalog, 'subServices' | 'packages'> & {
+  subServices: Omit<SubService, 'price'>[]
+  packages: Omit<Package, 'price'>[]
 }
 
 /** Something that can be priced: a Sub-service, a Package, one hour in a Space or a Studio package. */

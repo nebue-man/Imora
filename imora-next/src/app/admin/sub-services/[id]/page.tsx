@@ -35,7 +35,7 @@ export default async function SubServiceAdminPage({
           <TextField name="name" label="Name" defaultValue={existing?.name} />
           <TextArea name="description" label="Description" rows={3} defaultValue={existing?.description} />
           <TextArea name="inclusions" label="What’s included" rows={4} defaultValue={existing?.inclusions.join('\n')} hint="One per line." />
-          <PriceField defaultValue={existing?.price} />
+          <PriceField defaultValue={existing?.price} hint="For you only: visitors don’t see it. Whole rupees, e.g. 25,000." />
           <Checkbox name="repeatable" label="Can be added more than once" defaultChecked={existing?.repeatable} hint="Shows − / + buttons, e.g. extra hours or albums." />
           <Checkbox name="visible" label="Visible on the site" defaultChecked={existing?.visible ?? true} />
         </ActionForm>

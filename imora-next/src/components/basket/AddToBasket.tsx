@@ -10,7 +10,7 @@ interface Props {
   repeatable: boolean
 }
 
-/** "Add" for a Sub-service or Package; becomes a quantity control or "In basket" once added. */
+/** "Add to basket" for a Sub-service or Package; becomes a quantity control or "In basket" once added. */
 export default function AddToBasket({ kind, id, name, repeatable }: Props) {
   const { lines, dispatch, open } = useBasket()
   const key = lineKey({ kind, id })
@@ -24,7 +24,7 @@ export default function AddToBasket({ kind, id, name, repeatable }: Props) {
         onClick={() => dispatch({ type: 'add', kind, id, repeatable })}
         aria-label={`Add ${name} to basket`}
       >
-        Add <span aria-hidden="true">+</span>
+        Add to basket <span aria-hidden="true">+</span>
       </button>
     )
   }

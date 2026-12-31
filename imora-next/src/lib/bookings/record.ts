@@ -1,6 +1,7 @@
 import type { SlotTime } from '../calendar/rules.ts'
 import { asLine, discountLabel, MAX_QUANTITY, resolveBasket, type BasketLine } from '../services/basket.ts'
-import type { Catalog, Day } from '../services/types.ts'
+import { formatLKR } from '../services/pricing.ts'
+import type { BasketCatalog, Day } from '../services/types.ts'
 
 // Turning a Basket into a Booking record. Used by the browser (the reference)
 // and the server (the saved items), so nothing here may be server-only.
@@ -23,14 +24,21 @@ export function isBookingRef(s: string): boolean {
 export interface BookingItem {
   name: string
   quantity: number
-  /** Line price before any Discount, in LKR. */
-  original: number
+  /** Line price before any Discount, in LKR. Null for a Service: its price is agreed on WhatsApp. */
+  original: number | null
   /** Line price after the Discount, in LKR. */
-  final: number
+  final: number | null
   /** The Discount as visitors saw it, e.g. "Early-bird −10%", or null. */
   discount: string | null
   /** For a Space: which of the Booking's Slots this is. Its time is there, because the owner can move it. */
   slotNo?: number
+}
+
+/** A Booking's total in words, or null when nothing on it has a Price yet. */
+export function totalText({ items, total }: { items: BookingItem[]; total: number }): string | null {
+  const unpriced = items.filter((i) => i.final === null).length
+  if (unpriced === 0) return formatLKR(total)
+  return unpriced === items.length ? null : `${formatLKR(total)} for studio time`
 }
 
 /** A Slot to keep for a Booking. */
@@ -64,7 +72,7 @@ function asLines(input: unknown): BasketLine[] | null {
  * references and quantities are trusted; Prices and Discounts come from the
  * catalog, exactly as the Basket priced them (resolveBasket).
  */
-export function bookingFromBasket(input: unknown, catalog: Catalog, today: Day): BookingFromBasket {
+export function bookingFromBasket(input: unknown, catalog: BasketCatalog, today: Day): BookingFromBasket {
   const lines = asLines(input)
   if (!lines) return { ok: false, error: 'That isn’t a Basket.' }
   const basket = resolveBasket(lines, catalog, today)

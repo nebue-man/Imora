@@ -35,7 +35,7 @@ export default async function DiscountsAdminPage({ searchParams }: { searchParam
           <Link href="/admin/discounts/new" className="ad-btn ad-btn-primary">+ Add discount</Link>
         </div>
         {saved && <p className="ad-note" role="status">Saved. It’s live on the site now.</p>}
-        <p className="ad-hint">If more than one discount fits an item, visitors get the single biggest one.</p>
+        <p className="ad-hint">If more than one discount fits an item, visitors get the single biggest one. Services show no prices on the site, so only discounts on studio hire (or on everything) reach visitors.</p>
         {c.discounts.length === 0 ? <p className="ad-hint">No discounts yet.</p> : (
           <ul className="ad-list">
             {c.discounts.map((d) => (

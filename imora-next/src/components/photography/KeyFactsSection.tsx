@@ -11,8 +11,8 @@ export default function KeyFactsSection() {
         <div className="kf-card dark" style={{ position: 'relative' }}>
           <div className="kf-media">
             <Image
-              src="https://images.unsplash.com/photo-1452587925148-ce544e77e70d?auto=format&fit=crop&w=700&q=80"
-              alt="Awards"
+              src="/photos/facts-featured.jpg"
+              alt="A couple in silhouette at sunset"
               fill
               sizes="(max-width: 768px) 100vw, 33vw"
               style={{ objectFit: 'cover' }}

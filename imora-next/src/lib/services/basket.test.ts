@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { asLine, basketReducer, bookingMessage, lineKey, resolveBasket, typedQuantity, type BasketState } from './basket.ts'
+import { asLine, basketReducer, bookingMessage, lineKey, pricedPart, resolveBasket, typedQuantity, type BasketState } from './basket.ts'
 import type { Catalog, SubService } from './types.ts'
 
 const empty: BasketState = { lines: [] }
@@ -73,26 +73,13 @@ const catalog: Catalog = {
   ],
 }
 
-test('resolveBasket prices lines at current prices and Discounts, and totals them', () => {
-  const r = resolveBasket(
-    [
-      { kind: 'package', id: 'signature', quantity: 1 },
-      { kind: 'subService', id: 'extra-hour', quantity: 2 },
-    ],
-    catalog,
-    '2027-03-15',
-  )
-  assert.equal(r.items[0].name, 'Signature Wedding package')
-  assert.equal(r.items[0].lineOriginal, 420000)
-  assert.equal(r.items[0].lineFinal, 378000)
-  assert.equal(r.items[0].discount?.name, 'Early-bird')
-  assert.equal(r.items[1].name, 'Extra hour of coverage')
-  assert.equal(r.items[1].lineFinal, 30000)
-  assert.equal(r.total, 408000)
-  assert.equal(r.dropped, 0)
-
-  // After the Discount ends, the same basket shows the full price.
-  assert.equal(resolveBasket([{ kind: 'package', id: 'signature', quantity: 1 }], catalog, '2027-04-01').total, 420000)
+test('Services have no Price or Discount in the Basket, and add nothing to the total', () => {
+  const r = resolveBasket([{ kind: 'package', id: 'signature', quantity: 1 }, { kind: 'subService', id: 'extra-hour', quantity: 2 }], catalog, '2027-03-15')
+  assert.deepEqual(r.items.map((i) => [i.name, i.quantity, i.lineOriginal, i.lineFinal, i.discount]), [
+    ['Signature Wedding package', 1, null, null, null],
+    ['Extra hour of coverage', 2, null, null, null],
+  ])
+  assert.deepEqual([r.total, r.dropped, pricedPart(r)], [0, 0, 'none'])
 })
 
 test('resolveBasket drops hidden or deleted items, counts them, and keeps one-off items at quantity 1', () => {
@@ -107,43 +94,16 @@ test('resolveBasket drops hidden or deleted items, counts them, and keeps one-of
   )
   assert.equal(r.dropped, 2)
   assert.deepEqual(r.lines, [{ kind: 'subService', id: 'full-day', quantity: 1 }])
-  assert.equal(r.total, 185000)
 })
 
-test('bookingMessage lists each item with quantity and Discount, then the total and a date prompt', () => {
-  const r = resolveBasket(
-    [
-      { kind: 'package', id: 'signature', quantity: 1 },
-      { kind: 'subService', id: 'extra-hour', quantity: 2 },
-    ],
-    catalog,
-    '2027-03-15',
-  )
-  assert.equal(
-    bookingMessage(r),
-    [
-      "Hi Imora, I'd like to book:",
-      '• Signature Wedding package — LKR 420,000 (Early-bird −10%: LKR 378,000)',
-      '• Extra hour of coverage ×2 — LKR 30,000',
-      'Total: LKR 408,000',
-      'Preferred date: ___',
-    ].join('\n'),
-  )
+test('bookingMessage lists Services with their quantity, no prices and no total, then a date prompt', () => {
+  const r = resolveBasket([{ kind: 'package', id: 'signature', quantity: 1 }, { kind: 'subService', id: 'extra-hour', quantity: 2 }], catalog, '2027-03-15')
+  assert.equal(bookingMessage(r), ["Hi Imora, I'd like to book:", '• Signature Wedding package', '• Extra hour of coverage ×2', 'Preferred date: ___'].join('\n'))
 })
 
 test('bookingMessage ends with the Booking reference when there is one', () => {
   const r = resolveBasket([{ kind: 'subService', id: 'extra-hour', quantity: 1 }], catalog, '2027-03-15')
   assert.deepEqual(bookingMessage(r, 'IM-7K3Q9P').split('\n').slice(-2), ['Preferred date: ___', 'Booking ref: IM-7K3Q9P'])
-})
-
-test('bookingMessage shows a picked Reward and the total after it', () => {
-  const r = resolveBasket([{ kind: 'subService', id: 'extra-hour', quantity: 2 }], catalog, '2027-03-15')
-  assert.deepEqual(bookingMessage(r, 'IM-7K3Q9P', { points: 10, percent: 15, maxOff: 25000, off: 4500 }).split('\n').slice(2), [
-    'Reward (15% off for 10 Points): −LKR 4,500',
-    'Total: LKR 25,500',
-    'Preferred date: ___',
-    'Booking ref: IM-7K3Q9P',
-  ])
 })
 
 test('a typed quantity takes whole numbers up to 999; an empty box or 0 is no quantity', () => {
@@ -214,4 +174,24 @@ test('a stored or sent line is only accepted if it makes sense', () => {
   assert.deepEqual(asLine({ ...wall(time(10, 12)), quantity: 5, price: 1 }), wall(time(10, 12)))
   const bad = [null, 'x', { kind: 'nope', id: 'a', quantity: 1 }, { kind: 'spaceHour', id: 'color-wall', quantity: 1 }, wall(time(12, 10)), wall(time(10, 12.5)), wall(time(10, 25)), wall(time(10, 12, '2027-02-30'))]
   for (const line of bad) assert.equal(asLine(line), null, JSON.stringify(line))
+})
+
+test('bookingMessage shows a picked Reward and the total after it', () => {
+  const r = resolveBasket([wall(time(10, 12))], { ...studio, discounts: [] }, '2027-03-15')
+  assert.deepEqual(bookingMessage(r, 'IM-7K3Q9P', { points: 10, percent: 15, maxOff: 25000, off: 1800 }).split('\n').slice(2), [
+    'Reward (15% off for 10 Points): −LKR 1,800',
+    'Total: LKR 10,200',
+    'Booking ref: IM-7K3Q9P',
+  ])
+})
+
+test('with a Space and a Service together, only the Space has a price and the total says so', () => {
+  const r = resolveBasket([wall(time(10, 12)), { kind: 'subService', id: 'extra-hour', quantity: 2 }], { ...studio, discounts: [] }, '2027-03-15')
+  assert.deepEqual([r.total, pricedPart(r)], [12000, 'some'])
+  assert.deepEqual(bookingMessage(r).split('\n').slice(1), [
+    '• Color Wall, 2 hours, 20 Mar 2027, 10 am to 12 noon — LKR 12,000',
+    '• Extra hour of coverage ×2',
+    'Studio total: LKR 12,000',
+    'Preferred date: ___',
+  ])
 })

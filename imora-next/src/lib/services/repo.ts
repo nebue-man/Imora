@@ -5,7 +5,7 @@ import { asc } from 'drizzle-orm'
 import { db, hasDatabase } from '../db/client.ts'
 import * as t from '../db/schema.ts'
 import { catalog as placeholder } from './catalog.ts'
-import type { Catalog } from './types.ts'
+import type { BasketCatalog, Catalog, DiscountTarget } from './types.ts'
 
 let warned = false
 
@@ -48,14 +48,17 @@ export async function loadCatalog(): Promise<Catalog> {
   }
 }
 
-/** What visitors may see: visible items only. Used by the Basket's /api/catalog. */
-export function publicCatalog(c: Catalog): Catalog {
+/** Discounts on Services stay in the Admin, like the prices they are taken off. */
+const SERVICE_TARGETS: DiscountTarget['type'][] = ['service', 'subServices', 'packages']
+
+/** What visitors may see: visible items only, and no prices of Services. Used by the Basket's /api/catalog. */
+export function publicCatalog(c: Catalog): BasketCatalog {
   return {
     services: c.services,
-    subServices: c.subServices.filter((s) => s.visible),
-    packages: c.packages.filter((p) => p.visible),
+    subServices: c.subServices.filter((s) => s.visible).map(({ price: _p, ...s }) => s),
+    packages: c.packages.filter((p) => p.visible).map(({ price: _p, ...p }) => p),
     spaces: c.spaces,
     studioPackages: c.studioPackages.filter((p) => p.visible),
-    discounts: c.discounts.filter((d) => d.visible),
+    discounts: c.discounts.filter((d) => d.visible && !SERVICE_TARGETS.includes(d.target.type)),
   }
 }

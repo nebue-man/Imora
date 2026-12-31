@@ -81,7 +81,7 @@ export default async function ServiceAdminPage({
         <section className="ad-section">
           <h2>Service page and card</h2>
           <ActionForm action={saveService.bind(null, slug)}>
-            <TextArea name="summary" label="Card summary" rows={2} defaultValue={service.summary} hint="Shown on the services card on /photography." />
+            <TextArea name="summary" label="Card summary" rows={2} defaultValue={service.summary} hint="One short line, up to about 40 letters. Shown on the services card on /photography." />
             <TextArea name="description" label="Page description" rows={5} defaultValue={service.description} />
             <ImageField name="coverImage" label="Cover photo" initial={service.coverImage} />
           </ActionForm>

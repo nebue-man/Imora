@@ -1,33 +1,12 @@
-// Pricing rules for Service pages. See docs/service-pages-plan.md ("Money rules").
+// Pricing rules (docs/service-pages-plan.md, "Money rules"). Visitors only see Prices of Spaces.
 // Only type imports here, so Node can run the tests without a bundler.
-import type { Day, Discount, Package, Priceable, SubService } from './types.ts'
+import type { Day, Discount, Priceable } from './types.ts'
 
 const grouping = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 })
 
 /** Formats a fixed LKR price, e.g. 250000 → "LKR 250,000". */
 export function formatLKR(amount: number): string {
   return `LKR ${grouping.format(amount)}`
-}
-
-/**
- * "Save LKR X" for a Package: what its Sub-services would cost bought
- * separately, minus the Package price — both at the prices visitors see,
- * i.e. after each one's best active Discount. Never negative.
- */
-export function packageSavings(
-  pkg: Package,
-  subServices: SubService[],
-  discounts: Discount[] = [],
-  today: Day = '',
-): number {
-  const separately = pkg.items.reduce((sum, item) => {
-    const s = subServices.find((x) => x.id === item.subServiceId)
-    if (!s) return sum
-    const each = priceFor({ kind: 'subService', ...s }, discounts, today).final
-    return sum + each * item.quantity
-  }, 0)
-  const packagePrice = priceFor({ kind: 'package', ...pkg }, discounts, today).final
-  return Math.max(0, separately - packagePrice)
 }
 
 export interface PriceResult {

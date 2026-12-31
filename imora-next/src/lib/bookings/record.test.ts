@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { bookingFromBasket, isBookingRef, newBookingRef } from './record.ts'
+import { bookingFromBasket, isBookingRef, newBookingRef, totalText } from './record.ts'
 import type { Catalog, SubService } from '../services/types.ts'
 
 test('a new Booking reference looks like IM-7K3Q9P and passes the check', () => {
@@ -37,7 +37,7 @@ const catalog: Catalog = {
   ],
 }
 
-test('a Booking saves each item with the Price and Discount shown today, using the catalog’s prices only', () => {
+test('a Booking saves Services without a price, whatever the browser sends', () => {
   const sent = [
     { kind: 'package', id: 'signature', quantity: 1, price: 1 },
     { kind: 'subService', id: 'extra-hour', quantity: 2, lineFinal: 1 },
@@ -45,10 +45,10 @@ test('a Booking saves each item with the Price and Discount shown today, using t
   assert.deepEqual(bookingFromBasket(sent, catalog, '2027-03-15'), {
     ok: true,
     items: [
-      { name: 'Signature Wedding package', quantity: 1, original: 420000, final: 378000, discount: 'Early-bird −10%' },
-      { name: 'Extra hour of coverage', quantity: 2, original: 30000, final: 30000, discount: null },
+      { name: 'Signature Wedding package', quantity: 1, original: null, final: null, discount: null },
+      { name: 'Extra hour of coverage', quantity: 2, original: null, final: null, discount: null },
     ],
-    total: 408000,
+    total: 0,
     slots: [],
     keys: [],
   })
@@ -91,10 +91,18 @@ test('a hired Space becomes a Slot to keep, numbered so it can be told apart fro
     { kind: 'spaceHour', id: 'color-wall', quantity: 1, time: time('2027-03-21') },
   ], studio, '2027-03-15')
   assert.ok(r.ok)
-  assert.deepEqual(r.items.map((i) => i.slotNo), [1, undefined, 2])
+  assert.deepEqual(r.items.map((i) => [i.slotNo, i.original, i.final]), [[1, 12000, 12000], [undefined, null, null], [2, 12000, 12000]])
+  assert.equal(r.total, 24000)
   assert.deepEqual(r.slots, [
     { space: 'color-wall', ...time('2027-03-20'), slotNo: 1 },
     { space: 'color-wall', ...time('2027-03-21'), slotNo: 2 },
   ])
   assert.deepEqual(r.keys, ['spaceHour:color-wall:2027-03-20:10', 'spaceHour:color-wall:2027-03-21:10'])
+})
+
+test('a total in words never calls unpriced work free', () => {
+  const item = (final: number | null) => ({ name: 'x', quantity: 1, original: final, final, discount: null })
+  assert.equal(totalText({ items: [item(12000)], total: 12000 }), 'LKR 12,000')
+  assert.equal(totalText({ items: [item(12000), item(null)], total: 12000 }), 'LKR 12,000 for studio time')
+  assert.equal(totalText({ items: [item(null)], total: 0 }), null)
 })

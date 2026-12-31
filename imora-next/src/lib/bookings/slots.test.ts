@@ -269,6 +269,20 @@ test('removing a Space works the Reward out again on what is left', async () => 
   assert.equal((await pointsOf('amal')).held, 10)
 })
 
+test('removing the only Space beside a Service takes the Reward off too, so its Points are free again', async () => {
+  await addMember('amal', PHONE)
+  await adjustPoints('amal', 12, 'start')
+  const service = { name: 'Photo retouching', quantity: 4, original: null, final: null, discount: null }
+  const plain = await hold([at(8, 10)], { memberId: 'amal' })
+  const { booking: { items } } = await look(plain)
+  const id = await hold([at(11, 13)], { memberId: 'amal', items: [...items, service] })
+  assert.equal((await applyRewardToBooking(id, 1)).ok, true)
+  assert.equal((await removeSlotFromBooking((await look(id)).slots[0].id)).ok, true)
+  const { booking } = await look(id)
+  assert.deepEqual([booking.items, booking.total, booking.reward], [[service], 0, null])
+  assert.equal((await pointsOf('amal')).held, 0)
+})
+
 test('a phone booking with a price is a Confirmed Slot with a Booking that can earn Points', async () => {
   assert.equal(await bookByPhone(byPhone(10, 12), { name: 'Color Wall, 2 hours' }, 12000), null)
   const [{ booking, slots }] = await listBookings('requested')

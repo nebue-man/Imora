@@ -24,14 +24,14 @@ export default function VideoSection() {
       <div className="container">
         <div className="reel-head">
           <div>
-            <h2>Some moments need to move.</h2>
+            <h2>Some moments need to <em>move.</em></h2>
           </div>
           <p>The same eye, running at 24 frames a second. Shot, edited and graded in house, so the film and the photographs feel like one body of work.</p>
         </div>
         <div className="reel-stage" id="showreel" style={{ position: 'relative' }}>
           <div className="reel-poster">
             <Image
-              src="https://images.unsplash.com/photo-1485846234645-a62644f84728?auto=format&fit=crop&w=1600&q=80"
+              src="/photos/showreel.jpg"
               alt="Showreel"
               fill
               style={{ objectFit: 'cover' }}

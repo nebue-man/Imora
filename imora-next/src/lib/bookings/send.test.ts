@@ -5,18 +5,20 @@ import { resolveBasket } from '../services/basket.ts'
 import type { Catalog } from '../services/types.ts'
 import { markSent, parseKept, parseTried, pointsWithout, prepareAfterHold, prepareSend, saveBooking, takeHold, trackSave, unsavedRefs, type BookingSend, type KeptHold } from './send.ts'
 
-const catalog = (price: number): Catalog => ({
+const catalog = (hourlyPrice: number): Catalog => ({
   services: [],
   subServices: [
-    { id: 'retouch', service: 'post-production', name: 'Photo retouching', description: '', inclusions: [], price, repeatable: true, visible: true },
+    { id: 'retouch', service: 'post-production', name: 'Photo retouching', description: '', inclusions: [], price: 2500, repeatable: true, visible: true },
   ],
   packages: [],
-  spaces: [],
+  spaces: [{ slug: 'color-wall', name: 'Color Wall', summary: '', description: '', photos: ['/a.jpg'], coverFocus: 'center', inclusions: [], hourlyPrice }],
   studioPackages: [],
   discounts: [],
 })
-const basket = (quantity: number, price = 2500) =>
-  resolveBasket(quantity ? [{ kind: 'subService', id: 'retouch', quantity }] : [], catalog(price), '2027-03-15')
+const hire = (hours: number) => ({ kind: 'spaceHour' as const, id: 'color-wall', quantity: 1, time: { day: '2027-03-20', startHour: 8, endHour: 8 + hours } })
+/** A Space for so many hours. */
+const basket = (hours: number, price = 2500) => resolveBasket(hours ? [hire(hours)] : [], catalog(price), '2027-03-15')
+const services = resolveBasket([{ kind: 'subService', id: 'retouch', quantity: 4 }], catalog(2500), '2027-03-15')
 const member = (available: number): MemberPoints => ({
   signedIn: true, available, held: 0, levels: [{ id: 7, points: 10, percent: 15, maxOff: 25000 }],
 })
@@ -27,9 +29,9 @@ test('an empty Basket has nothing to send', () => {
 })
 
 test('the message, the total and the reference belong together', () => {
-  const s = prepareSend(null, basket(100), null, null)!
-  assert.equal(s.total, 250000)
-  assert.match(s.message, /Photo retouching ×100 — LKR 250,000/)
+  const s = prepareSend(null, basket(10), null, null)!
+  assert.equal(s.total, 25000)
+  assert.match(s.message, /Color Wall, 10 hours, .* — LKR 25,000/)
   assert.ok(s.message.endsWith(`Booking ref: ${s.ref}`))
 })
 
@@ -61,6 +63,12 @@ test('a picked Reward comes off the total; one the Member can’t afford doesn�
   const poor = prepareSend(null, basket(4), member(9), 7)!
   assert.equal(poor.levelId, null)
   assert.equal(poor.total, 10000)
+})
+
+test('a Reward can’t go on Services alone, because they have no price to take it off', () => {
+  const s = prepareSend(null, services, member(10), 7)!
+  assert.deepEqual([s.levelId, s.reward, s.total], [null, null, 0])
+  assert.doesNotMatch(s.message, /LKR|Total|Reward/)
 })
 
 test('a sent Booking keeps its Reward while its Points are held', () => {
@@ -115,7 +123,7 @@ test('saving posts the reference, lines and Reward, and reports whether it worke
     return new Response(null, { status })
   }
   assert.equal(await saveBooking(s, [], reply(204)), true)
-  assert.deepEqual(body, { ref: s.ref, lines: [{ kind: 'subService', id: 'retouch', quantity: 4 }], reward: 7 })
+  assert.deepEqual(body, { ref: s.ref, lines: [hire(4)], reward: 7 })
   for (const status of [400, 429, 500]) assert.equal(await saveBooking(s, [], reply(status)), false, String(status))
   assert.equal(await saveBooking(s, [], async () => { throw new TypeError('offline') }), false)
 })

@@ -3,36 +3,67 @@ import { useEffect, useRef, useState } from 'react'
 import Image from 'next/image'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
-import ProjectGallery, { type Project } from './ProjectGallery'
+import ProjectGallery, { ProjectTitle, type Project } from './ProjectGallery'
 
-// PLACEHOLDER projects. Add more photos to a project and its gallery shows them in this order.
+// The owner's own photos. The first is the card and should be landscape; the gallery
+// shows them all in this order. The titles are ours: they name no clients.
 const works: Project[] = [
   {
-    title: 'The Mehta Wedding',
-    desc: 'Two days in Udaipur, shot as one continuous story.',
+    title: 'A Wedding in White',
+    look: 'romance',
+    desc: 'Bridal portraits in soft light, and a dance at the reception.',
     photos: [
-      { src: 'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=2000&q=80', alt: 'Wedding story' },
+      { src: '/photos/wedding-1.jpg', alt: 'The couple leaning over a balcony' },
+      { src: '/photos/wedding-2.jpg', alt: 'The couple outside a white colonial building' },
+      { src: '/photos/wedding-3.jpg', alt: 'The bride by an archway with her bouquet' },
+      { src: '/photos/wedding-4.jpg', alt: 'The couple framed by an arch' },
+      { src: '/photos/wedding-5.jpg', alt: 'The bride on a veranda' },
+      { src: '/photos/wedding-6.jpg', alt: 'The bride holding white flowers' },
+      { src: '/photos/wedding-7.jpg', alt: 'The couple in silhouette by the water' },
+      { src: '/photos/wedding-8.jpg', alt: 'The couple dancing at the reception' },
     ],
   },
   {
-    title: 'Studio Nine',
-    desc: 'A product campaign built on hard light and clean edges.',
+    title: 'By the Water',
+    look: 'water',
+    desc: 'A pre-shoot among tall trees and still water.',
     photos: [
-      { src: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=2000&q=80', alt: 'Product campaign' },
+      { src: '/photos/lake-1.jpg', alt: 'The couple holding hands, reflected in the water' },
+      { src: '/photos/lake-2.jpg', alt: 'The couple on a garden bench' },
+      { src: '/photos/lake-3.jpg', alt: 'The couple walking down a path of tall trees' },
+      { src: '/photos/lake-4.jpg', alt: 'The couple dancing under the trees' },
+      { src: '/photos/lake-5.jpg', alt: 'The couple on a bench, looking at the hills' },
+      { src: '/photos/lake-6.jpg', alt: 'The couple walking through long grass' },
+      { src: '/photos/lake-7.jpg', alt: 'The couple walking on the grass' },
+      { src: '/photos/lake-8.jpg', alt: 'The bench by the water under a wide sky' },
     ],
   },
   {
-    title: 'Northbound',
-    desc: 'Six weeks on the road, shot for a travel publication.',
+    title: 'City Lights',
+    look: 'city',
+    desc: 'A pre-shoot after dark, lit by the city.',
     photos: [
-      { src: 'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&w=2000&q=80', alt: 'Travel editorial' },
+      { src: '/photos/city-1.jpg', alt: 'The couple by the water at night' },
+      { src: '/photos/city-2.jpg', alt: 'The couple on a railing under neon lights' },
+      { src: '/photos/city-3.jpg', alt: 'The couple walking hand in hand' },
+      { src: '/photos/city-4.jpg', alt: 'The couple on the waterfront, in black and white' },
+      { src: '/photos/city-5.jpg', alt: 'The couple leaning on an old railing' },
+      { src: '/photos/city-6.jpg', alt: 'The couple dancing under strings of light' },
+      { src: '/photos/city-7.jpg', alt: 'The couple on a street at night' },
     ],
   },
   {
-    title: 'Quiet Portraits',
-    desc: 'An ongoing series on people photographed without a brief.',
+    title: 'On Stage',
+    look: 'stage',
+    desc: 'Concerts, dance and live shows.',
     photos: [
-      { src: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=2000&q=80', alt: 'Portrait series' },
+      { src: '/photos/stage-1.jpg', alt: 'Dancers on stage in front of coloured lights' },
+      { src: '/photos/stage-2.jpg', alt: 'A singer with an electric guitar' },
+      { src: '/photos/stage-3.jpg', alt: 'Four dancers in gold on stage' },
+      { src: '/photos/stage-4.jpg', alt: 'A singer under yellow stage lights' },
+      { src: '/photos/stage-5.jpg', alt: 'A dancer in a yellow dress' },
+      { src: '/photos/stage-6.jpg', alt: 'A singer in blue stage light' },
+      { src: '/photos/stage-7.jpg', alt: 'A singer with both arms raised' },
     ],
   },
 ]
@@ -89,7 +120,7 @@ export default function HorizontalWorkSection() {
                 style={{ width: '100%', height: '100%', objectFit: 'cover' }}
               />
             </figure>
-            <h3>{w.title}</h3>
+            <h3><ProjectTitle title={w.title} look={w.look} /></h3>
             <div className="hwork-meta">
               <p>{w.desc}</p>
               <button type="button" onClick={() => setOpen(w)} aria-label={`Explore project: ${w.title}`}>

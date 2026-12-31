@@ -17,19 +17,19 @@ _Avoid_: room, facility, area
 
 **Service** — One of the six disciplines on the Photography side: Photography Production, Video Production, Podcast & Audio Production, Post-Production, Social Media & Digital Marketing, Event & Live Production.
 
-**Service page** — A page for one Service. It lists that Service's Sub-services and Packages with their Prices.
+**Service page** — A page for one Service. It lists that Service's Sub-services and Packages, each with a button that adds it to the **Basket**. It shows no prices.
 
-**Sub-service** — One item within a Service that a visitor can book on its own, with its own Price. Examples: "Pre-wedding shoot", "Extra hour of coverage". Not the same as an Inclusion.
+**Sub-service** — One item within a Service that a visitor can book on its own. Examples: "Pre-wedding shoot", "Extra hour of coverage". Not the same as an Inclusion.
 
 **Inclusion** — Something that comes with a Sub-service, Package, **Space** or **Studio package** but is never sold on its own, such as an online gallery. It has no Price.
 
-**Package** — A named bundle of Sub-services, sold at one Price, that the shop owner puts together. A Package appears on one Service page but may contain Sub-services from other Services. Example: a wedding Package that includes a wedding film from Videography.
+**Package** — A named bundle of Sub-services that the shop owner puts together. A Package appears on one Service page but may contain Sub-services from other Services. Example: a wedding Package that includes a wedding film from Videography.
 
-**Price** — A fixed amount in Sri Lankan rupees (LKR). There are no "from" or estimated prices.
+**Price** — A fixed amount in Sri Lankan rupees (LKR). There are no "from" or estimated prices. Visitors see Prices for **Spaces** only; the price of a **Service** is agreed on WhatsApp, and the amounts kept for Services in the Admin are for the **Shop owner**.
 
-**Discount** — A named reduction that the shop owner sets up. It is either a percentage or a fixed LKR amount off, and it applies to everything on both sides (a sale for all customers, such as Black Friday), a whole Service, a whole **Space**, or chosen Sub-services, Packages or **Studio packages**. It is added to the **Basket** automatically. It can have a start and end date, and it stops showing once it ends. Visitors see the original Price crossed out next to the reduced one.
+**Discount** — A named reduction that the shop owner sets up. It is either a percentage or a fixed LKR amount off, and it applies to everything on both sides (a sale for all customers, such as Black Friday), a whole Service, a whole **Space**, or chosen Sub-services, Packages or **Studio packages**. It is added to the **Basket** automatically. It can have a start and end date, and it stops showing once it ends. Visitors see the original Price crossed out next to the reduced one, so a Discount on Services alone never shows.
 
-**Basket** — Everything a visitor has picked, possibly across several Services and **Spaces**, before sending them as one Booking. It is the only checkout: it shows every Price, Discount and **Reward**, but nobody pays in it.
+**Basket** — Everything a visitor has picked, possibly across several Services and **Spaces**, before sending them as one Booking. It is the only checkout: it shows every Price, Discount and **Reward** for **Spaces**, and lists Services without a price. Nobody pays in it.
 _Avoid_: checkout, cart, bill
 
 **Shop owner** — The person at Imora who manages Services, **Spaces**, Prices and Discounts through the Admin.
@@ -52,7 +52,7 @@ _Avoid_: order number, ticket
 
 **Job done** — The **Shop owner**'s mark on a **Booking** saying the work was delivered. Only a Job done earns **Points**.
 
-**Services screen** — The first screen of the Photography side. It names all six Services in one large stack ("Different disciplines. One standard of craft.").
+**Services screen** — The first screen of the Photography side. It names what Imora does in one large stack of six lines, which are not the names of the six **Services** ("Different disciplines. One standard of craft.").
 
 **Selected work** — Finished client projects shown as case studies, such as "The Mehta Wedding". This is what "Work" means in the navigation. It is not the list of Services.
 
@@ -66,4 +66,4 @@ _Avoid_: royalty points, credits
 
 **Welcome reward** — **Points** a **Member** receives for joining. An email address or phone number earns it only once, ever, even after the account is deleted.
 
-**Reward** — A percentage off a future Booking that a **Member** gets for reaching a number of **Points**, for example 15% off at 10 Points, up to a maximum number of rupees. The **Shop owner** sets these levels in the Admin. It comes off the total after any **Discount**. Using one is the Member's choice: they can keep saving instead. Not the same as a **Discount**, which anyone can get.
+**Reward** — A percentage off a future Booking that a **Member** gets for reaching a number of **Points**, for example 15% off at 10 Points, up to a maximum number of rupees. The **Shop owner** sets these levels in the Admin. It comes off the total after any **Discount**, so a Booking of Services alone can only use one once its price is agreed. Using one is the Member's choice: they can keep saving instead. Not the same as a **Discount**, which anyone can get.

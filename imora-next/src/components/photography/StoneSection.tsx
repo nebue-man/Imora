@@ -1,17 +1,23 @@
 'use client'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import dynamic from 'next/dynamic'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js'
-import Image from 'next/image'
 import Link from 'next/link'
 import type { Service } from '@/lib/services/types'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import DepthCard from '@/components/ui/DepthCard'
 
 export type ServiceCard = Pick<Service, 'slug' | 'name' | 'summary' | 'coverImage'>
 
-const ST_LINES = ['Photography', 'Video', 'Podcast', 'Post-Production', 'Social Media', 'Live Events']
+const ST_LINES = ['Photography', 'Video Production', 'Digital Marketing', 'Multicamera Production', 'Post-Production', 'Audio Production']
+
+const MagicRings = dynamic(() => import('@/components/backgrounds/MagicRings'), { ssr: false })
+
+// The site's --gold; the rings are drawn by WebGL, which can't read CSS variables.
+const RING_GOLD = '#c9a76a'
 
 // Card text, photos and links come from the live Service catalog (passed in by the page).
 // c1–c6 place the cards: two columns on desktop, one column on phones.
@@ -21,6 +27,10 @@ export default function StoneSection({ services }: { services: ServiceCard[] }) 
   const stickyRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const typeRef = useRef<HTMLDivElement>(null)
+  const backRef = useRef<HTMLDivElement>(null)
+  // The rings behind the lens: not started until the cards are near, and still while they can't be seen.
+  // Not on phones, where the cards cover them.
+  const [rings, setRings] = useState<'off' | 'still' | 'on'>('off')
 
   useEffect(() => {
     gsap.registerPlugin(ScrollTrigger)
@@ -31,7 +41,7 @@ export default function StoneSection({ services }: { services: ServiceCard[] }) 
     const typeEl = typeRef.current
     if (!sect || !sticky || !typeEl) return
 
-    // The six service names move as whole lines (no letter scatter).
+    // The hero names move as whole lines (no letter scatter).
     const lines = Array.from(typeEl.querySelectorAll<HTMLElement>('.st-line'))
 
     const head = sticky.querySelector<HTMLElement>('.stone-head')
@@ -276,6 +286,11 @@ export default function StoneSection({ services }: { services: ServiceCard[] }) 
         const cardsIn = Math.min(Math.max((p - 0.42) / 0.22, 0), 1)
         st.dim = Math.min(cardsIn * 1.6, 1)
         if (head) head.style.opacity = String(st.dim)
+        if (backRef.current) {
+          backRef.current.style.opacity = String(st.dim)
+          backRef.current.style.display = st.dim ? '' : 'none' // out of sight, the rings stop drawing
+        }
+        setRings((was) => (p > 0.36 && !phone.matches ? 'on' : was === 'off' ? 'off' : 'still'))
         if (label) label.style.opacity = String(1 - Math.min(Math.max((p - 0.3) / 0.1, 0), 1))
         // Desktop: two columns, filled row by row. Phones: one column, top to bottom.
         const cardOrder = phone.matches
@@ -308,20 +323,22 @@ export default function StoneSection({ services }: { services: ServiceCard[] }) 
   return (
     <section className="stone" id="services" ref={sectionRef}>
       <div className="stone-sticky" ref={stickyRef}>
+        <div className="stone-back" ref={backRef} aria-hidden="true">
+          {rings !== 'off' && (
+            <MagicRings color={RING_GOLD} colorTwo={RING_GOLD} motion="breathe" ringCount={4} baseRadius={0.21} radiusStep={0.075} expansion={0.03}
+              speed={rings === 'on' ? 0.4 : 0} opacity={0.25} followMouse={false} hoverScale={1} hoverIntensity={0} parallax={0} clickBurst={false} intro={false} maxDevicePixelRatio={1} />
+          )}
+        </div>
         <canvas className="stone-canvas" ref={canvasRef} />
         {SERVICES.map((s) => (
-          <Link href={`/photography/${s.slug}`} className={`svc-card ${s.cls}`} key={s.cls} tabIndex={-1}>
-            <span className="svc-card-photo"><Image src={s.photo} alt="" fill sizes="(max-width: 900px) 60vw, 28vw" /></span>
-            <h3>{s.title}</h3>
-            <p>{s.desc}</p>
-            <span className="svc-card-go">Packages &amp; prices</span>
-          </Link>
+          <DepthCard href={`/photography/${s.slug}`} className={`svc-card ${s.cls}`} key={s.cls} tabIndex={-1}
+            title={s.title} description={s.desc} image={s.photo} sizes="(max-width: 900px) 100vw, 40vw" />
         ))}
         <div className="stone-ui">
           <div className="stone-label" aria-hidden="true">Our Services</div>
           <div className="stone-head">
             <h2>Our services</h2>
-            <p>Choose one to see what it includes and what it costs.</p>
+            <p>Choose one to see what it includes.</p>
           </div>
           <div className="stone-type" ref={typeRef}>
             {ST_LINES.map((line) => (

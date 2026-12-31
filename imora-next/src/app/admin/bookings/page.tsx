@@ -1,11 +1,11 @@
 import Link from 'next/link'
 import { requireAdmin } from '@/lib/admin/session'
 import { listBookings } from '@/lib/bookings/db'
+import { totalText } from '@/lib/bookings/record'
 import { AUTO_CLOSE_DAYS, SLOTS_LABEL, slotsStatus, SOURCE_LABEL, STATE_LABEL, type BookingState } from '@/lib/bookings/rules'
 import { whenText } from '@/lib/calendar/rules'
 import { HOLD_HOURS } from '@/lib/calendar/times'
 import { displayPhone } from '@/lib/members/phone'
-import { formatLKR } from '@/lib/services/pricing'
 import { AdminBar } from '@/components/admin/AdminBar'
 
 const TABS: Array<[BookingState | 'all', string]> = [['requested', 'Requested'], ['done', 'Job done'], ['cancelled', 'Cancelled'], ['all', 'All']]
@@ -57,7 +57,7 @@ export default async function BookingsAdminPage({ searchParams }: { searchParams
               <li key={b.id} className={b.state === 'cancelled' ? 'is-hidden' : ''}>
                 <Link href={`/admin/bookings/${b.id}`} className="ad-item">
                   <strong>
-                    {b.ref} · {formatLKR(b.total)} <em className={`ad-badge ad-state-${b.state}`}>{STATE_LABEL[b.state]}</em>
+                    {b.ref} · {totalText(b) ?? 'Price to agree'} <em className={`ad-badge ad-state-${b.state}`}>{STATE_LABEL[b.state]}</em>
                     {time && <em className={`ad-badge ad-slots-${time}`}>{SLOTS_LABEL[time]}</em>}
                   </strong>
                   <span>

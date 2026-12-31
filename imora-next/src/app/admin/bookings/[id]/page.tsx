@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation'
 import { requireAdmin } from '@/lib/admin/session'
 import { attachAction, cancelAction, confirmAction, detachAction, keepOpenAction, markDoneAction, removeRewardAction, addRewardAction } from '@/lib/bookings/actions'
 import { getBooking } from '@/lib/bookings/db'
+import { totalText } from '@/lib/bookings/record'
 import { AUTO_CLOSE_DAYS, closesOn, POINTS_PER_JOB, SLOTS_LABEL, slotStatus, slotsStatus, SOURCE_LABEL, STATE_LABEL } from '@/lib/bookings/rules'
 import { removeFromBookingAction } from '@/lib/calendar/actions'
 import { whenText } from '@/lib/calendar/rules'
@@ -41,7 +42,9 @@ export default async function BookingAdminPage({
   const lookFor = find ?? (member ? '' : b.phone ?? '')
   const candidates = !member && lookFor ? await findMembers(lookFor, 10) : []
 
-  const canAddReward = b.state === 'requested' && member && !b.reward
+  // A Reward is a percentage off, so it needs an item with a price.
+  const noPrice = totalText(b) === null
+  const canAddReward = b.state === 'requested' && member && !b.reward && !noPrice
   const [standing, levels] = canAddReward ? await Promise.all([pointsOf(member.id), rewardLevels()]) : [null, []]
   const usable = standing ? rewardProgress(levels, standing.available).usable : []
 
@@ -70,11 +73,11 @@ export default async function BookingAdminPage({
           {b.items.map((i, n) => (
             <li key={n}>
               <span>{i.name}{i.quantity > 1 && ` ×${i.quantity}`}{i.discount && <em> · {i.discount}</em>}</span>
-              <span>{i.discount && <s>{formatLKR(i.original)}</s>} {formatLKR(i.final)}</span>
+              <span>{i.discount && i.original !== null && <s>{formatLKR(i.original)}</s>} {i.final === null ? 'Price to agree' : formatLKR(i.final)}</span>
             </li>
           ))}
           {b.reward && <li><span>Reward: {rewardLabel(b.reward)}</span><span>−{formatLKR(b.reward.off)}</span></li>}
-          <li className="ad-lines-total"><span>Total</span><span>{formatLKR(b.total)}</span></li>
+          <li className="ad-lines-total"><span>Total</span><span>{totalText(b) ?? 'Price to agree'}</span></li>
         </ul>
 
         {slots.length > 0 && (
@@ -174,6 +177,10 @@ export default async function BookingAdminPage({
                 </p>
                 <ActionForm action={removeRewardAction.bind(null, b.id)} submitLabel="Remove Reward" inline danger />
               </>
+            ) : noPrice ? (
+              <p className="ad-hint">
+                This Booking has no price yet, so a Reward has nothing to come off. If they want to use one, <Link href="/admin/bookings/new" className="ad-link">add a Booking by hand</Link> with the agreed price, use the Reward there, and cancel this one.
+              </p>
             ) : (
               <>
                 <p className="ad-hint">

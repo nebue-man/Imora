@@ -164,8 +164,9 @@ export function isPhotoUrl(v: string): boolean {
   }
 }
 
-/** A Space can also keep the starter photos, which are files on the site itself. */
+/** Spaces and Services can also keep their starter photos, which are files on the site itself. */
 const isSpacePhoto = (v: string) => isPhotoUrl(v) || /^\/spaces\/[a-z-]+\.jpg$/.test(v)
+const isServicePhoto = (v: string) => isPhotoUrl(v) || /^\/photos\/[a-z0-9-]+\.jpg$/.test(v)
 
 /** The four Spaces are fixed; the owner edits their texts, photos, Inclusions and Hourly price. */
 export function parseSpace(input: Input & { photos?: unknown[] }): Parsed<Omit<Space, 'slug' | 'name'>> {
@@ -211,7 +212,7 @@ export function parseService(input: Input): Parsed<{ summary: string; descriptio
   const coverImage = str(input.coverImage)
   if (!summary) errors.summary = 'Write a short summary for the card.'
   if (!description) errors.description = 'Write a description for the service page.'
-  if (!isPhotoUrl(coverImage)) errors.coverImage = 'Upload a cover photo.'
+  if (!isServicePhoto(coverImage)) errors.coverImage = 'Upload a cover photo.'
   if (Object.keys(errors).length) return { ok: false, errors }
   return { ok: true, value: { summary, description, coverImage } }
 }

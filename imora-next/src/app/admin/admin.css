@@ -64,7 +64,7 @@ body:has(.admin), body:has(.admin) a, body:has(.admin) button{cursor:auto !impor
 .ad-cards{list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin:16px 0 28px;}
 .ad-card{display:grid;gap:4px;padding:18px;border:1px solid rgba(255,255,255,.18);border-radius:12px;}
 .ad-card:hover{border-color:rgba(255,255,255,.5);}
-.ad-card strong{font-family:var(--font-playfair),serif;font-size:22px;font-weight:500;}
+.ad-card strong{font-family:var(--font-inter),sans-serif;font-size:22px;font-weight:500;}
 .ad-card span{font-size:14px;opacity:.7;}
 
 .ad-list{list-style:none;display:grid;gap:10px;}

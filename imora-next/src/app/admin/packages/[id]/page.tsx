@@ -75,7 +75,7 @@ export default async function PackageAdminPage({
           </fieldset>
 
           <TextArea name="inclusions" label="Extras that come with the package" rows={3} defaultValue={existing?.inclusions.join('\n')} hint="One per line, e.g. “Priority editing”." />
-          <PriceField defaultValue={existing?.price} />
+          <PriceField defaultValue={existing?.price} hint="For you only: visitors don’t see it. Whole rupees, e.g. 25,000." />
           <ImageField name="image" label="Photo (optional)" initial={existing?.image} removable />
           <Checkbox name="visible" label="Visible on the site" defaultChecked={existing?.visible ?? true} />
         </ActionForm>

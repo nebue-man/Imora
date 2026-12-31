@@ -2,7 +2,7 @@ import { formatDay } from '@/lib/services/day'
 import { formatLKR, type PriceResult } from '@/lib/services/pricing'
 import type { Discount } from '@/lib/services/types'
 
-// How Service pages and Space pages show a Price and the Discounts on now.
+// How Space pages show a Price and the Discounts on now.
 
 function describeDiscount(d: Discount, hourly?: Discount | null): string {
   const amount = d.kind === 'percent' ? `${d.value}% off` : `${formatLKR(d.value)} off${d.id === hourly?.id ? ' each hour or Studio package' : ''}`

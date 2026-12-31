@@ -3,10 +3,10 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useReducer,
 import { usePathname } from 'next/navigation'
 import { asLine, basketReducer, resolveBasket, type BasketAction, type BasketLine, type ResolvedBasket } from '@/lib/services/basket'
 import { todayInColombo } from '@/lib/services/day'
-import type { Catalog } from '@/lib/services/types'
+import type { BasketCatalog } from '@/lib/services/types'
 import { useKeptHold } from './useKeptHold'
 
-const EMPTY: Catalog = { services: [], subServices: [], packages: [], spaces: [], studioPackages: [], discounts: [] }
+const EMPTY: BasketCatalog = { services: [], subServices: [], packages: [], spaces: [], studioPackages: [], discounts: [] }
 const STORAGE_KEY = 'imora-basket-v1'
 
 function parse(raw: string | null): BasketLine[] {
@@ -60,7 +60,7 @@ export function BasketProvider({ children }: { children: React.ReactNode }) {
   const [isOpen, setIsOpen] = useState(false)
   const pathname = usePathname()
   const [today, setToday] = useState(() => todayInColombo())
-  const [catalog, setCatalog] = useState<Catalog | null>(null)
+  const [catalog, setCatalog] = useState<BasketCatalog | null>(null)
 
   // Fetch the live catalog on load and whenever the panel opens, so prices,
   // hidden items and Discounts are current.

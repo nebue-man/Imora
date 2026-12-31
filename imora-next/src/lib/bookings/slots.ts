@@ -201,8 +201,10 @@ export async function removeSlotFromBooking(slotId: number): Promise<ChangeResul
   const { slot, booking: b } = row
   const items = b.items.filter((i) => i.slotNo !== slot.slotNo)
   if (items.length === 0) return { ok: false, error: 'There is nothing else in this Booking. Cancel the Booking instead.' }
-  const total = items.reduce((sum, i) => sum + i.final, 0)
-  const reward = b.reward && { ...b.reward, off: rewardFor({ id: 0, ...b.reward }, total).off }
+  const total = items.reduce((sum, i) => sum + (i.final ?? 0), 0)
+  const off = b.reward ? rewardFor({ id: 0, ...b.reward }, total).off : 0
+  // With only Services left there is nothing to take off, so the Reward goes and its Points are free again.
+  const reward = b.reward && off > 0 ? { ...b.reward, off } : null
 
   const stillThere = sql`${t.bookings.items} @> ${JSON.stringify([{ slotNo: slot.slotNo }])}::jsonb`
   const d = db()

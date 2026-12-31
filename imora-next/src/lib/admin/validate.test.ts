@@ -76,6 +76,8 @@ test('parseDiscount checks percent range, amount, target and that the end is not
 test('parseService needs a summary, a description and an https cover photo', () => {
   const ok = parseService({ summary: ' Short ', description: 'Long text', coverImage: 'https://x.public.blob.vercel-storage.com/a.jpg' })
   assert.deepEqual(ok, { ok: true, value: { summary: 'Short', description: 'Long text', coverImage: 'https://x.public.blob.vercel-storage.com/a.jpg' } })
+  assert.equal(parseService({ summary: 'a', description: 'b', coverImage: '/photos/service-live-events.jpg' }).ok, true)
+  assert.equal(parseService({ summary: 'a', description: 'b', coverImage: '/photos/../admin.jpg' }).ok, false)
   const bad = parseService({ summary: '', description: '', coverImage: 'javascript:alert(1)' })
   assert.equal(bad.ok, false)
   if (!bad.ok) assert.deepEqual(Object.keys(bad.errors).sort(), ['coverImage', 'description', 'summary'])

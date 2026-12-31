@@ -4,9 +4,16 @@ import Image from 'next/image'
 
 export type Project = {
   title: string
+  /** How the title is set, to suit the pictures: a .work-* style in globals.css. */
+  look: 'romance' | 'water' | 'city' | 'stage'
   desc: string
   /** The first photo is the one on the Selected work card. */
   photos: { src: string; alt: string }[]
+}
+
+/** A project's name in its own lettering. */
+export function ProjectTitle({ title, look }: Pick<Project, 'title' | 'look'>) {
+  return <span className={`work-title work-${look}`} data-title={title}>{title}</span>
 }
 
 /** Keys that would scroll the page behind the gallery. */
@@ -49,7 +56,7 @@ export default function ProjectGallery({ project, onClose }: { project: Project;
     >
       <div className="gallery-in">
         <div className="gallery-head">
-          <h2>{project.title}</h2>
+          <h2><ProjectTitle {...project} /></h2>
           <button type="button" className="gallery-btn" onClick={close} aria-label="Close gallery">×</button>
         </div>
         <div

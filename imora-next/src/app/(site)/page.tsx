@@ -23,16 +23,16 @@ export default function HomePage() {
         <div className="pick-mark">Imora</div>
 
         <Link
-          className="pick-panel"
+          className="pick-panel pick-photo"
           href="/photography"
           style={{ opacity: 0, transform: 'translateY(40px)' }}
         >
           <div className="pick-media">
             <Image
-              src="https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=1400&q=80"
-              alt="Photography and film"
+              src="https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=2000&q=80"
+              alt="A wedding couple with a bouquet of white and peach flowers"
               fill
-              sizes="50vw"
+              sizes="(max-width: 900px) 170vw, 80vw"
               priority
             />
           </div>
@@ -47,16 +47,16 @@ export default function HomePage() {
         </Link>
 
         <Link
-          className="pick-panel"
+          className="pick-panel pick-studio"
           href="/studio"
           style={{ opacity: 0, transform: 'translateY(40px)' }}
         >
           <div className="pick-media">
             <Image
-              src="https://images.unsplash.com/photo-1478737270239-2f02b77fc618?auto=format&fit=crop&w=1400&q=80"
-              alt="Studio services"
+              src="https://images.unsplash.com/photo-1478737270239-2f02b77fc618?auto=format&fit=crop&w=2000&q=80"
+              alt="A studio microphone with a pop filter"
               fill
-              sizes="50vw"
+              sizes="(max-width: 900px) 170vw, 80vw"
             />
           </div>
           <div className="pick-in">

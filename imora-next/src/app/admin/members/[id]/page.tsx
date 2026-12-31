@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { requireAdmin } from '@/lib/admin/session'
 import { bookingsForMember } from '@/lib/bookings/db'
+import { totalText } from '@/lib/bookings/record'
 import { STATE_LABEL } from '@/lib/bookings/rules'
 import { MAX_ADJUSTMENT } from '@/lib/points/adjustment'
 import { adjustPointsAction, changePhoneAction } from '@/lib/members/admin-actions'
@@ -9,7 +10,6 @@ import { getMember } from '@/lib/members/db'
 import { displayPhone } from '@/lib/members/phone'
 import { pointsOf } from '@/lib/points/ledger'
 import { formatDay } from '@/lib/services/day'
-import { formatLKR } from '@/lib/services/pricing'
 import { AdminBar } from '@/components/admin/AdminBar'
 import { ActionForm } from '@/components/admin/ActionForm'
 import { TextField } from '@/components/admin/fields'
@@ -47,7 +47,7 @@ export default async function MemberAdminPage({ params }: { params: Promise<{ id
               {bookings.map((b) => (
                 <li key={b.id} className={b.state === 'cancelled' ? 'is-hidden' : ''}>
                   <Link href={`/admin/bookings/${b.id}`} className="ad-item">
-                    <strong>{b.ref} · {formatLKR(b.total)} <em className={`ad-badge ad-state-${b.state}`}>{STATE_LABEL[b.state]}</em></strong>
+                    <strong>{b.ref} · {totalText(b) ?? 'Price to agree'} <em className={`ad-badge ad-state-${b.state}`}>{STATE_LABEL[b.state]}</em></strong>
                     <span>{day.format(b.createdAt)} · {b.items.map((i) => i.name).join(', ')}</span>
                   </Link>
                 </li>
