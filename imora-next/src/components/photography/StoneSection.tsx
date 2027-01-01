@@ -72,6 +72,7 @@ export default function StoneSection({ services }: { services: ServiceCard[] }) 
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     let t2 = 0
     let resizeStone: (() => void) | null = null
+    let watch: IntersectionObserver | null = null
 
     if (canvas) {
       try {
@@ -198,6 +199,8 @@ export default function StoneSection({ services }: { services: ServiceCard[] }) 
         // How much the lens shrinks for the cards: about 80% of the space between the columns.
         // At full size it is roughly 0.65 of the screen height wide.
         let fit = 1
+        // On phones and upright tablets, how much smaller it is from the start, so that all of it fits across the screen.
+        let whole = 1
         resizeStone = () => {
           const w = sticky.clientWidth, h = sticky.clientHeight
           const left = sticky.querySelector<HTMLElement>('.c1')
@@ -205,6 +208,7 @@ export default function StoneSection({ services }: { services: ServiceCard[] }) 
           fit = phone.matches || !left || !right
             ? 1
             : Math.min(0.6, ((right.offsetLeft - left.offsetLeft - left.offsetWidth) * 0.8) / (h * 0.65))
+          whole = phone.matches ? Math.min(1, (w / h) * 1.26) : 1
           renderer!.setSize(w, h, false)
           cam.aspect = w / h
           cam.updateProjectionMatrix()
@@ -235,13 +239,13 @@ export default function StoneSection({ services }: { services: ServiceCard[] }) 
           rock.position.y = y + float * Math.sin(t2 * 0.6) * 0.08
           rock.position.z = float * Math.sin(t2 * 0.75) * 0.12
           // Once the cards are in, the lens shrinks to fit the space between the two columns.
-          rock.scale.setScalar(scale * (1 + Math.min(p, 0.42) * 0.30) * breathe * (1 - st.dim * (1 - fit)))
+          rock.scale.setScalar(scale * whole * (1 + Math.min(p, 0.42) * 0.30) * breathe * (1 - st.dim * (1 - fit)))
           rock.rotation.x = 0.25 + p * 0.45 - turnE * 0.62
           rock.rotation.y += 0.0016 * (1 - turnE)
           rock.rotation.y *= (1 - turnE * 0.06)
-          // On phones it is behind the cards, so it fades instead.
-          setRockOpacity(rock, phone.matches ? 1 - st.dim * 0.75 : 1)
-          rock.visible = true
+          // On phones the cards cover it, so it fades out instead.
+          setRockOpacity(rock, phone.matches ? 1 - st.dim : 1)
+          rock.visible = !phone.matches || st.dim < 1
 
           // Handheld drift
           cam.position.x = Math.sin(t2 * 0.14) * 0.20 * float
@@ -250,7 +254,13 @@ export default function StoneSection({ services }: { services: ServiceCard[] }) 
 
           renderer!.render(scene, cam)
         }
-        gsap.ticker.add(renderFn)
+        const draw = renderFn
+        // It draws only while the section is in sight, and wakes half a screen before.
+        watch = new IntersectionObserver((seen) => {
+          gsap.ticker.remove(draw)
+          if (seen.at(-1)!.isIntersecting) gsap.ticker.add(draw)
+        }, { rootMargin: '50% 0px' })
+        watch.observe(sect)
       } catch { /* no WebGL */ }
     }
 
@@ -314,6 +324,7 @@ export default function StoneSection({ services }: { services: ServiceCard[] }) 
 
     return () => {
       trigger.kill()
+      watch?.disconnect()
       if (renderFn) gsap.ticker.remove(renderFn)
       if (resizeStone) window.removeEventListener('resize', resizeStone)
       if (renderer) renderer.dispose()
