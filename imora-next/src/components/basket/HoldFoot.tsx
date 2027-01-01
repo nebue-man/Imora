@@ -2,14 +2,13 @@
 import Link from 'next/link'
 import { useState } from 'react'
 import type { HoldStanding } from '@/lib/bookings/send'
+import type { HoldProblem, SessionView } from '@/lib/bookings/session'
 import type { Contact } from '@/lib/bookings/validate'
 import { whenText } from '@/lib/calendar/rules'
 import { HOLD_HOURS, MAX_HOLDS } from '@/lib/calendar/times'
 import { displayPhone } from '@/lib/members/phone'
 
 const when = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Colombo' })
-
-export type HoldProblem = { kind: 'taken' | 'tooMany' | 'failed' | 'tooOften' } | { kind: 'details'; errors: Record<string, string> }
 
 const MESSAGE: Record<HoldProblem['kind'], string> = {
   taken: 'Someone just took one of your times. Pick another one above, then hold it.',
@@ -30,7 +29,7 @@ interface Props {
   /** The Member's own name and number; visitors type theirs. */
   member: Contact | null
   before: HoldStanding['state'] | null
-  busy: boolean
+  busy: SessionView['busy']
   problem: HoldProblem | null
   /** Typing after a refusal, so its message can go. */
   onType: () => void
@@ -72,8 +71,9 @@ export function HoldFoot({ member, before, busy, problem, onType, onHold }: Prop
         </>
       )}
       {problem && <p className="bk-unsaved" role="alert">{MESSAGE[problem.kind]}</p>}
-      {before && BEFORE[before] && !problem && <p className="bk-unsaved" role="status">{BEFORE[before]}</p>}
-      <button type="submit" className="bk-send" disabled={busy}>{busy ? 'Holding…' : 'Hold my time'}</button>
+      {busy === 'checking' && <p className="bk-small" role="status">Checking if your time is held…</p>}
+      {before && BEFORE[before] && !problem && busy !== 'checking' && <p className="bk-unsaved" role="status">{BEFORE[before]}</p>}
+      <button type="submit" className="bk-send" disabled={busy !== null}>{busy === 'holding' ? 'Holding…' : 'Hold my time'}</button>
       <p className="bk-small">
         We keep it for you for {HOLD_HOURS} hours while we agree it on WhatsApp. Nothing is charged here. <Link href="/privacy">What we store</Link>
       </p>

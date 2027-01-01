@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import type { MemberPoints } from '../rewards/rules.ts'
 import { resolveBasket } from '../services/basket.ts'
 import type { Catalog } from '../services/types.ts'
-import { markSent, parseKept, parseTried, pointsWithout, prepareAfterHold, prepareSend, saveBooking, takeHold, trackSave, unsavedRefs, type BookingSend, type KeptHold } from './send.ts'
+import { prepareSend, saveBooking, takeHold, type BookingSend } from './send.ts'
 
 const catalog = (hourlyPrice: number): Catalog => ({
   services: [],
@@ -22,7 +22,7 @@ const services = resolveBasket([{ kind: 'subService', id: 'retouch', quantity: 4
 const member = (available: number): MemberPoints => ({
   signedIn: true, available, held: 0, levels: [{ id: 7, points: 10, percent: 15, maxOff: 25000 }],
 })
-const sent = (s: BookingSend | null) => markSent(s!)
+const sent = (s: BookingSend | null) => ({ ...s!, sent: true })
 
 test('an empty Basket has nothing to send', () => {
   assert.equal(prepareSend(null, basket(0), null, null), null)
@@ -106,15 +106,6 @@ test('Points that come free later don’t change a sent Booking; picking the Rew
   assert.notEqual(picked.ref, first.ref)
 })
 
-test('a Booking counts as unsaved until one try succeeds, whatever order the answers come in', () => {
-  let saves = trackSave({}, 'IM-AAAAAA', false)
-  saves = trackSave(saves, 'IM-BBBBBB', true)
-  assert.deepEqual(unsavedRefs(saves), ['IM-AAAAAA'])
-  assert.deepEqual(unsavedRefs(trackSave(saves, 'IM-AAAAAA', true)), [])
-  // Saved already; sending it again while offline doesn't undo that.
-  assert.deepEqual(unsavedRefs(trackSave(saves, 'IM-BBBBBB', false)), ['IM-AAAAAA'])
-})
-
 test('saving posts the reference, lines and Reward, and reports whether it worked', async () => {
   const s = prepareSend(null, basket(4), member(10), 7)!
   let body: unknown
@@ -147,40 +138,4 @@ test('a Hold with no usable answer counts as failed', async () => {
   assert.deepEqual(await takeHold(s, contact, [], async () => new Response(null, { status: 500 })), { kind: 'failed' })
   assert.deepEqual(await takeHold(s, contact, [], async () => new Response(null, { status: 429 })), { kind: 'tooOften' })
   assert.deepEqual(await takeHold(s, contact, [], async () => { throw new TypeError('offline') }), { kind: 'failed' })
-})
-
-const held = (send: BookingSend, state: 'held' | 'confirmed' | 'ranOut' | 'closed' = 'held'): KeptHold => ({
-  send, standing: state === 'held' ? { state, until: '2027-03-16T04:30:00.000Z', times: [] } : state === 'confirmed' ? { state, times: [] } : { state },
-})
-
-test('a held Basket survives a reload, and changing it back brings the Hold back', () => {
-  const kept = parseKept(JSON.stringify(held(sent(prepareSend(null, basket(2), null, null)))))!
-  assert.equal(prepareAfterHold(kept, null, basket(2), null, null)!.ref, kept.send.ref)
-  const changed = prepareAfterHold(kept, kept.send, basket(3), null, null)!
-  assert.notEqual(changed.ref, kept.send.ref)
-  assert.equal(prepareAfterHold(kept, changed, basket(2), null, null), kept.send)
-  for (const bad of [null, '', '{', '{}', '{"send":{"ref":"x"}}']) assert.equal(parseKept(bad), null)
-})
-
-test('once a Hold ran out or was Cancelled, the same Basket is a new Booking', () => {
-  const send = sent(prepareSend(null, basket(2), null, null))
-  for (const state of ['ranOut', 'closed'] as const) {
-    const again = prepareAfterHold(held(send, state), send, basket(2), null, null)!
-    assert.notEqual(again.ref, send.ref)
-    assert.equal(prepareAfterHold(held(send, state), again, basket(2), null, null), again)
-  }
-})
-
-test('a changed Basket keeps its Reward, because the held Booking gives its Points back', () => {
-  const send = sent(prepareSend(null, basket(4), member(10), 7))
-  for (const state of ['held', 'ranOut'] as const) assert.equal(prepareAfterHold(held(send, state), send, basket(5), member(0), 7)!.levelId, 7)
-  // A Cancelled one has given them back already, so they aren't counted twice.
-  assert.equal(prepareAfterHold(held(send, 'closed'), send, basket(5), member(0), 7)!.levelId, null)
-  assert.deepEqual(pointsWithout(held(send), member(3)), { ...member(13), held: 0 })
-})
-
-test('tries whose answer never came survive a reload; anything damaged is left out', () => {
-  const s = prepareSend(null, basket(1), null, null)!
-  assert.deepEqual(parseTried(JSON.stringify([s, null, { ref: 'x' }])), [s])
-  for (const bad of [null, '', '{', '{}']) assert.deepEqual(parseTried(bad), [])
 })

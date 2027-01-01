@@ -30,7 +30,7 @@ function weeksOf(month: string): (Day | null)[][] {
 
 /** The ways to hire a Space, and picking a free day and time for one of them. */
 export default function HireSpace({ space, packages, askHref }: Pick<SpacePageData, 'space' | 'packages'> & { askHref: string }) {
-  const { basket, dispatch, open, hold } = useBasket()
+  const { basket, dispatch, open, view } = useBasket()
   const { loaded, failed, refresh } = useStudioTimes(true)
   const [option, setOption] = useState(BY_THE_HOUR)
   const [hourly, setHourly] = useState(MIN_HOURS)
@@ -45,8 +45,7 @@ export default function HireSpace({ space, packages, askHref }: Pick<SpacePageDa
   const now = loaded?.at ?? new Date(0)
   const first = todayInColombo(now)
   const last = addDays(first, MAX_DAYS_AHEAD)
-  const holding = hold.kept?.standing.state === 'held' ? hold.kept.standing.times : []
-  const times = loaded && timesFor(loaded.times, basket.items.flatMap((i) => i.slot ?? []), holding)
+  const times = loaded && timesFor(loaded.times, basket.items.flatMap((i) => i.slot ?? []), view.holding)
   const free = new Map(
     times ? Array.from({ length: MAX_DAYS_AHEAD + 1 }, (_, i) => addDays(first, i)).map((d) => [d, freeTimes(space.slug, d, hours, times, now)]) : [],
   )

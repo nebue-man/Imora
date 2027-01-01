@@ -1,46 +1,21 @@
 'use client'
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { markSent, parseTried, pointsWithout, prepareAfterHold, saveBooking, takeHold, trackSave, unsavedRefs, type BookingSend, type Saves } from '@/lib/bookings/send'
+import { useEffect, useRef } from 'react'
 import type { Contact } from '@/lib/bookings/validate'
 import { whenText } from '@/lib/calendar/rules'
-import { rewardLabel, type MemberSummary } from '@/lib/rewards/rules'
+import { rewardLabel } from '@/lib/rewards/rules'
 import { lineKey, pricedPart } from '@/lib/services/basket'
 import { formatLKR } from '@/lib/services/pricing'
 import { WA_NUMBER } from '@/lib/constants'
 import { useStudioTimes } from '@/components/studio/useStudioTimes'
 import { useBasket } from './BasketProvider'
-import { HeldFoot, HoldFoot, type HoldProblem } from './HoldFoot'
+import { HeldFoot, HoldFoot } from './HoldFoot'
 import OtherTimes from './OtherTimes'
 import QuantityControl from './QuantityControl'
 import UsePoints from './UsePoints'
 
-const TRIED_KEY = 'imora-tried-v1'
-
-/** Kept in the browser, because reloading is what people do when the connection fails. */
-function useTried() {
-  const [tried, setTried] = useState<BookingSend[]>([])
-  useEffect(() => {
-    try {
-      setTried(parseTried(window.localStorage.getItem(TRIED_KEY)))
-    } catch {
-      /* storage blocked */
-    }
-  }, [])
-  const change = useCallback((next: BookingSend[]) => {
-    setTried(next)
-    try {
-      if (next.length) window.localStorage.setItem(TRIED_KEY, JSON.stringify(next))
-      else window.localStorage.removeItem(TRIED_KEY)
-    } catch {
-      /* private mode or storage blocked: it lasts for this visit */
-    }
-  }, [])
-  return [tried, change] as const
-}
-
 /** The basket button (above the WhatsApp button) and the side panel it opens. */
 export default function Basket() {
-  const { lines, basket, dispatch, droppedNote, dismissDropped, ready, isOpen, open, close, hold } = useBasket()
+  const { lines, basket, dispatch, droppedNote, dismissDropped, ready, isOpen, open, close, view, session } = useBasket()
   const panelRef = useRef<HTMLDivElement>(null)
   // Before live prices arrive, count the saved lines so the button doesn't flicker.
   const count = ready ? basket.items.reduce((n, i) => n + i.quantity, 0) : lines.reduce((n, l) => n + l.quantity, 0)
@@ -82,131 +57,23 @@ export default function Basket() {
     }
   }, [isOpen, close])
 
-  // The Member's Points, fetched whenever the panel opens and again after sending.
-  const [points, setPoints] = useState<MemberSummary | null>(null)
-  const fetchPoints = useCallback(async (): Promise<MemberSummary | null> => {
-    try {
-      const res = await fetch('/api/rewards', { cache: 'no-store' })
-      return res.ok ? await res.json() : null
-    } catch {
-      return null // offline: keep what we last knew; the server checks the Points anyway
-    }
-  }, [])
-  const refreshPoints = useCallback(async () => {
-    const fresh = await fetchPoints()
-    if (fresh) setPoints(fresh)
-  }, [fetchPoints])
-  useEffect(() => {
-    if (isOpen) refreshPoints()
-  }, [isOpen, refreshPoints])
-  const [pickedId, setPickedId] = useState<number | null>(null)
-
-  // What the button sends: the message and the saved Booking, always as one (see send.ts).
-  const [send, setSend] = useState<BookingSend | null>(null)
-  const { kept, keep, check, unsure } = hold
-  const [problem, setProblem] = useState<HoldProblem | null>(null)
-  const [goneKeys, setGoneKeys] = useState<string[]>([])
-  const [busy, setBusy] = useState(false)
-  // Tries whose answer never came. They may be on record, so the next one replaces them.
-  const [tried, setTried] = useTried()
-
-  useEffect(() => {
-    if (isOpen) check()
-  }, [isOpen, check])
-  // A Hold read back after a reload, or taken in another tab, brings its Reward along.
-  const keptRef = kept?.send.ref
-  const keptLevel = kept?.send.levelId ?? null
-  useEffect(() => {
-    if (keptRef) setPickedId(keptLevel)
-  }, [keptRef, keptLevel])
-
-  useEffect(() => {
-    if (!ready) return
-    const next = prepareAfterHold(kept, send, basket, points, pickedId)
-    setSend(next)
-    // A picked Reward that can't be used is unpicked, so it doesn't come back by itself later.
-    if (next) setPickedId(next.levelId)
-  }, [send, kept, basket, points, pickedId, ready])
-  // An emptied Basket starts over. A Hold that still stands is kept, so the next time picked replaces it.
-  const empty = ready && lines.length === 0
-  const standing = kept?.standing.state
-  useEffect(() => {
-    if (!empty) return
-    if (standing === 'ranOut' || standing === 'closed') keep(null)
-    setProblem(null)
-    setGoneKeys([])
-  }, [empty, standing, keep])
-  const [saves, setSaves] = useState<Saves>({})
-  const unsaved = unsavedRefs(saves)
-
-  const reward = send?.reward ?? null
-  const level = (points?.signedIn && points.levels.find((l) => l.id === send?.levelId)) || null
-  const href = `https://wa.me/${WA_NUMBER}${send ? `?text=${encodeURIComponent(send.message)}` : ''}`
-
+  const { message, reward, points, booking, goneKeys, unsaved, holding } = view
+  const standing = booking?.standing.state
+  const wa = (text: string | null) => `https://wa.me/${WA_NUMBER}${text ? `?text=${encodeURIComponent(text)}` : ''}`
   const priced = pricedPart(basket)
-  const hires = basket.items.some((i) => i.slot)
-  const isHeld = kept !== null && standing === 'held' && kept.send.ref === send?.ref
-  const isConfirmed = standing === 'confirmed'
-  const holding = kept?.standing.state === 'held' ? kept.standing.times : []
-  const replaces = [kept?.send, ...tried].flatMap((s) => (s && s.ref !== send?.ref ? [s.ref] : []))
-  /** Leaves the Booking that was held as it is, and keeps only what was added to the Basket since. */
-  const startNew = () => {
-    const sentKeys = kept?.send.lines.map(lineKey) ?? []
-    dispatch({ type: 'replace', lines: lines.filter((l) => !sentKeys.includes(lineKey(l))) })
-    keep(null)
-    setTried([])
-    setPickedId(null)
-  }
-  const heldFoot = kept && (isConfirmed || standing === 'held') && (
-    <HeldFoot standing={kept.standing} unsure={unsure} href={`https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(kept.send.message)}`} onNew={startNew} />
-  )
+  const isBooked = view.stage === 'held' || view.stage === 'confirmed'
   const { loaded: studio, refresh: refreshTimes } = useStudioTimes(isOpen && goneKeys.length > 0)
 
+  /** Keeps only what was added to the Basket since the Booking was held. */
+  const startNew = () => {
+    const gone = session.startNew()
+    dispatch({ type: 'replace', lines: lines.filter((l) => !gone.includes(lineKey(l))) })
+  }
   const onHold = async (contact: Contact) => {
-    if (!send) return
-    const times = basket.items.flatMap((i) => i.slot ?? [])
-    setBusy(true)
-    setProblem(null)
-    const answer = await takeHold(send, contact, replaces)
-    if (answer.kind === 'held') {
-      // All at once: on their own, the new Points would drop the Reward they are now held for.
-      const fresh = await fetchPoints()
-      const done = markSent(send)
-      if (fresh) setPoints(fresh)
-      setSend((now) => (now?.ref === done.ref ? done : now))
-      setGoneKeys([])
-      setTried([])
-      keep({ send: done, standing: { state: 'held', until: answer.until, times } })
-    } else if (answer.kind === 'confirmed') {
-      const own = [...tried, send].find((s) => s.ref === answer.ref)
-      if (own) keep({ send: markSent(own), standing: { state: 'confirmed', times } })
-      check()
-    } else {
-      setProblem(answer)
-      if (answer.kind === 'failed') setTried([...tried.filter((s) => s.ref !== send.ref), send])
-      if (answer.kind === 'taken') {
-        setGoneKeys(answer.keys)
-        refreshTimes()
-      }
-    }
-    setBusy(false)
+    await session.hold(contact)
+    if (session.view().problem?.kind === 'taken') refreshTimes()
   }
-
-  // Runs while the link opens WhatsApp, so a failed save never blocks the message.
-  const onSend = async () => {
-    if (!send) return
-    setSend(markSent(send))
-    // Its Points are taken now, so a quick change to the Basket can't use them twice.
-    const { reward, sent } = send
-    if (reward && !sent) setPoints((p) => (p?.signedIn ? { ...p, available: p.available - reward.points, held: p.held + reward.points } : p))
-    const saved = await saveBooking(send, replaces)
-    setSaves((s) => trackSave(s, send.ref, saved))
-    if (saved) {
-      setTried([])
-      if (kept && kept.send.ref !== send.ref) keep(null)
-    }
-    refreshPoints()
-  }
+  const heldFoot = booking && <HeldFoot standing={booking.standing} unsure={booking.unsure} href={wa(booking.message)} onNew={startNew} />
 
   const unsavedNote = unsaved.length > 0 && (
     <p className="bk-unsaved" role="alert">
@@ -298,7 +165,7 @@ export default function Basket() {
                       others={basket.items.flatMap((x) => (x.slot && x !== i ? [x.slot] : []))}
                       onPick={({ day, startHour, endHour }) => {
                         dispatch({ type: 'setTime', key: i.key, time: { day, startHour, endHour } })
-                        setProblem(null)
+                        session.clearProblem()
                       }}
                       onLeave={close}
                     />
@@ -308,7 +175,7 @@ export default function Basket() {
             </ul>
 
             {/* A Reward is a percentage off, so it needs something with a Price. */}
-            {points && !isConfirmed && priced !== 'none' && <UsePoints points={isHeld ? points : pointsWithout(kept, points) ?? points} total={basket.total} picked={level} onPick={setPickedId} onLeave={close} />}
+            {points && view.stage !== 'confirmed' && priced !== 'none' && <UsePoints points={points} total={basket.total} picked={view.level} onPick={session.pickReward} onLeave={close} />}
 
             <div className="bk-foot">
               {reward && (
@@ -320,17 +187,17 @@ export default function Basket() {
               {priced !== 'none' && (
                 <div className="bk-total">
                   <span>{priced === 'all' ? 'Total' : 'Studio total'}</span>
-                  <b>{formatLKR(send?.total ?? basket.total)}</b>
+                  <b>{formatLKR(view.total ?? basket.total)}</b>
                 </div>
               )}
               {priced === 'some' && <p className="bk-small">We&rsquo;ll agree the price of the services on WhatsApp.</p>}
-              {isHeld || isConfirmed ? (
+              {isBooked ? (
                 heldFoot
-              ) : hires ? (
-                <HoldFoot member={points?.contact ?? null} before={standing ?? null} busy={busy} problem={problem} onType={() => setProblem(null)} onHold={onHold} />
+              ) : view.stage === 'hold' ? (
+                <HoldFoot member={points?.contact ?? null} before={view.keptState} busy={view.busy} problem={view.problem} onType={session.clearProblem} onHold={onHold} />
               ) : (
                 <>
-                  <a className="bk-send" href={href} target="_blank" rel="noopener noreferrer" onClick={onSend}>
+                  <a className="bk-send" href={wa(message)} target="_blank" rel="noopener noreferrer" onClick={session.sendServices}>
                     Send booking on WhatsApp ↗
                   </a>
                   <p className="bk-small">
@@ -341,7 +208,7 @@ export default function Basket() {
                 </>
               )}
               {unsavedNote}
-              {!isHeld && !isConfirmed && (
+              {!isBooked && (
                 <button type="button" className="bk-clear" onClick={() => dispatch({ type: 'clear' })}>
                   Clear basket
                 </button>

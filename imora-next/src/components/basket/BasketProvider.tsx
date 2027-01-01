@@ -1,10 +1,11 @@
 'use client'
-import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { usePathname } from 'next/navigation'
+import type { BasketSession, SessionView } from '@/lib/bookings/session'
 import { asLine, basketReducer, resolveBasket, type BasketAction, type BasketLine, type ResolvedBasket } from '@/lib/services/basket'
 import { todayInColombo } from '@/lib/services/day'
 import type { BasketCatalog } from '@/lib/services/types'
-import { useKeptHold } from './useKeptHold'
+import { useBasketSession } from './useBasketSession'
 
 const EMPTY: BasketCatalog = { services: [], subServices: [], packages: [], spaces: [], studioPackages: [], discounts: [] }
 const STORAGE_KEY = 'imora-basket-v1'
@@ -47,8 +48,9 @@ interface BasketContextValue {
   isOpen: boolean
   open: () => void
   close: () => void
-  /** The Booking held last from this Basket. */
-  hold: ReturnType<typeof useKeptHold>
+  /** What becomes of this Basket as a Booking, and what to tell it. */
+  view: SessionView
+  session: BasketSession
 }
 
 const BasketContext = createContext<BasketContextValue | null>(null)
@@ -136,10 +138,17 @@ export function BasketProvider({ children }: { children: React.ReactNode }) {
   const close = useCallback(() => setIsOpen(false), [])
   const dismissDropped = useCallback(() => setDroppedNote(0), [])
 
-  const { kept, keep, check, unsure } = useKeptHold()
+  const { session, view } = useBasketSession()
+  // Before the page is drawn, so the Basket never shows its items with the wrong button.
+  useLayoutEffect(() => {
+    if (ready) session.basketIs(basket)
+  }, [session, ready, basket])
+  useEffect(() => {
+    if (isOpen) session.opened()
+  }, [session, isOpen])
   const value = useMemo(
-    () => ({ lines: state.lines, basket, dispatch, droppedNote, dismissDropped, ready, isOpen, open, close, hold: { kept, keep, check, unsure } }),
-    [state.lines, basket, droppedNote, dismissDropped, ready, isOpen, open, close, kept, keep, check, unsure],
+    () => ({ lines: state.lines, basket, dispatch, droppedNote, dismissDropped, ready, isOpen, open, close, view, session }),
+    [state.lines, basket, droppedNote, dismissDropped, ready, isOpen, open, close, view, session],
   )
   return <BasketContext.Provider value={value}>{children}</BasketContext.Provider>
 }
