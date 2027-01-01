@@ -113,10 +113,11 @@ test('saving posts the reference, lines and Reward, and reports whether it worke
     body = JSON.parse(String(init.body))
     return new Response(null, { status })
   }
-  assert.equal(await saveBooking(s, [], reply(204)), true)
-  assert.deepEqual(body, { ref: s.ref, lines: [hire(4)], reward: 7 })
-  for (const status of [400, 429, 500]) assert.equal(await saveBooking(s, [], reply(status)), false, String(status))
-  assert.equal(await saveBooking(s, [], async () => { throw new TypeError('offline') }), false)
+  assert.equal(await saveBooking(s, [], reply(204)), 'saved')
+  assert.deepEqual(body, { ref: s.ref, lines: [hire(4)], total: 8500, reward: 7, terms: '15% off for 10 Points' })
+  for (const status of [400, 429, 500]) assert.equal(await saveBooking(s, [], reply(status)), 'failed', String(status))
+  assert.equal(await saveBooking(s, [], async () => { throw new TypeError('offline') }), 'failed')
+  assert.equal(await saveBooking(s, [], async () => Response.json({ kind: 'apart' })), 'apart')
 })
 
 test('a Hold posts who it is for and what it replaces, and passes the answer on', async () => {
@@ -129,7 +130,7 @@ test('a Hold posts who it is for and what it replaces, and passes the answer on'
     return Response.json(held)
   })
   assert.deepEqual(answer, held)
-  assert.deepEqual(body, { ref: s.ref, lines: s.lines, ...contact, replaces: ['IM-AAAAAA'] })
+  assert.deepEqual(body, { ref: s.ref, lines: s.lines, total: 2500, ...contact, replaces: ['IM-AAAAAA'] })
 })
 
 test('a Hold with no usable answer counts as failed', async () => {

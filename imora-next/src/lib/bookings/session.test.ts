@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import type { MemberSummary } from '../rewards/rules.ts'
 import { resolveBasket } from '../services/basket.ts'
 import type { Catalog } from '../services/types.ts'
-import type { HoldAnswer, HoldStanding } from './send.ts'
+import type { BasketAnswer, HoldStanding } from './send.ts'
 import { createBasketSession, type Outside } from './session.ts'
 
 const catalog: Catalog = {
@@ -16,6 +16,7 @@ const catalog: Catalog = {
   studioPackages: [],
   discounts: [],
 }
+const dearer: Catalog = { ...catalog, spaces: [{ ...catalog.spaces[0], hourlyPrice: 3000 }] }
 const time = (hours: number) => ({ day: '2027-03-20', startHour: 8, endHour: 8 + hours })
 const hire = (hours: number) => ({ kind: 'spaceHour' as const, id: 'color-wall', quantity: 1, time: time(hours) })
 /** A Basket with the Space for so many hours; 0 is an empty one. */
@@ -31,7 +32,7 @@ const member = (available: number, heldPoints = 0): MemberSummary => ({
   signedIn: true, available, held: heldPoints, levels: [{ id: 7, points: 10, percent: 15, maxOff: 25000 }],
 })
 
-interface Posted { ref: string; reward?: number; replaces?: string[] }
+interface Posted { ref: string; total: number; reward?: number; replaces?: string[] }
 
 /** A browser with its storage, and a server that answers as told. Each `tab()` is a page that loads. */
 function browser() {
@@ -42,13 +43,14 @@ function browser() {
     asked: [] as string[],
     points: { signedIn: false } as MemberSummary,
     /** What the server answers a Booking; an Error is a lost connection. */
-    answer: (_: Posted): HoldAnswer | number | Promise<Response> | Error => ({ kind: 'held', until: UNTIL }),
+    answer: (_: Posted): BasketAnswer | number | Promise<Response> | Error => ({ kind: 'held', until: UNTIL }),
     /** Where each reference stands; anything else is 'closed'. */
     standing: {} as Record<string, HoldStanding>,
     offline: false,
     now: NOW,
     waited: 0,
     onWait: () => {},
+    onRefreshPrices: () => {},
     stored,
     tab() {
       const outside: Outside = {
@@ -75,6 +77,7 @@ function browser() {
           for (const t of tabs) if (t.outside !== outside) t.session.storageChanged(key, value)
         },
         now: () => world.now,
+        refreshPrices: async () => world.onRefreshPrices(),
         wait: async (ms) => { world.waited += ms; world.onWait() },
       }
       const session = createBasketSession(outside)
@@ -530,4 +533,69 @@ test('a Space added while it checks shows its own total, without the Reward of w
   after.basketIs(space(2))
   assert.equal(after.view().busy, 'checking')
   assert.deepEqual([after.view().total, after.view().message], [5000, null])
+})
+
+test('a Price that changed: nothing is held, the Basket is priced again, and the next press sends the new total', async () => {
+  const b = browser()
+  const t = b.tab()
+  t.start()
+  t.basketIs(space(2))
+  b.answer = () => ({ kind: 'prices' })
+  b.onRefreshPrices = () => t.basketIs(resolveBasket([hire(2)], dearer, '2027-03-15'))
+  await t.hold(contact)
+  assert.deepEqual([t.view().stage, t.view().problem?.kind, t.view().total, t.view().busy], ['hold', 'prices', 6000, null])
+  b.answer = () => ({ kind: 'held', until: UNTIL })
+  await t.hold(contact)
+  assert.deepEqual(b.posts.map((p) => p.total), [5000, 6000])
+  assert.equal(new Set(b.posts.map((p) => p.ref)).size, 2)
+  assert.equal(t.view().stage, 'held')
+})
+
+test('a Reward that can’t be used is taken off, and the next press holds the time without it', async () => {
+  const b = browser()
+  b.points = member(10)
+  const t = b.tab()
+  t.start()
+  t.basketIs(space(4))
+  t.opened()
+  await settled()
+  t.pickReward(7)
+  b.points = member(0, 10)
+  b.answer = () => ({ kind: 'reward' })
+  await t.hold(contact)
+  assert.deepEqual([t.view().problem?.kind, t.view().reward, t.view().total], ['reward', null, 10000])
+  b.answer = () => ({ kind: 'held', until: UNTIL })
+  await t.hold(contact)
+  assert.deepEqual([b.posts[1].reward, b.posts[1].total], [undefined, 10000])
+})
+
+test('Services sent just after the owner Confirmed the time: says both stand, until the Basket changes', async () => {
+  const b = browser()
+  const { t } = await holding(b)
+  t.basketIs(services)
+  assert.equal(t.view().apart, false)
+  b.answer = () => ({ kind: 'apart' })
+  await t.sendServices()
+  assert.deepEqual([t.view().apart, t.view().unsaved, t.view().booking, t.view().stage], [true, [], null, 'send'])
+  t.basketIs(space(3))
+  assert.equal(t.view().apart, false)
+  // The Confirmed Booking isn't this Basket's any more.
+  b.answer = () => ({ kind: 'held', until: UNTIL })
+  await t.hold(contact)
+  assert.equal(b.posts.at(-1)!.replaces, undefined)
+})
+
+test('it still says both stand when the Basket changed before the answer came', async () => {
+  for (const next of [space(3), space(0)]) {
+    const b = browser()
+    const { t } = await holding(b)
+    t.basketIs(services)
+    b.answer = () => ({ kind: 'apart' })
+    const sending = t.sendServices()
+    t.basketIs(next)
+    await sending
+    assert.equal(t.view().apart, true)
+    t.basketIs(space(4))
+    assert.equal(t.view().apart, false)
+  }
 })

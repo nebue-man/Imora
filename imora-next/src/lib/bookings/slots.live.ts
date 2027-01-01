@@ -6,12 +6,13 @@ import assert from 'node:assert/strict'
 import { eq, inArray } from 'drizzle-orm'
 import { slotsBetween } from '../calendar/db.ts'
 import { db } from '../db/client.ts'
-import { bookings, slots } from '../db/schema.ts'
-import { onlyOnPreview } from '../db/testing.ts'
+import { bookings, members, slots } from '../db/schema.ts'
+import { addMember, onlyOnPreview } from '../db/testing.ts'
+import { adjustPoints, pointsOf } from '../points/ledger.ts'
 import { addDays, todayInColombo } from '../services/day.ts'
-import { cancelBookingById, getBooking } from './db.ts'
+import { cancelBookingById, createBooking, getBooking } from './db.ts'
 import { newBookingRef } from './record.ts'
-import { confirmBooking, holdSlots, type HoldRequest } from './slots.ts'
+import { confirmBooking, confirmedAmong, holdSlots, type HoldRequest } from './slots.ts'
 
 onlyOnPreview()
 
@@ -60,6 +61,25 @@ test('the same Booking sent twice at once is saved once, and both are told it is
   assert.equal((await mine()).length, 1)
 })
 
+test('a Hold that uses up its limit or its Points, sent twice at once: both are told it is held', async () => {
+  const memberId = `live-test-twice-${Date.now()}`
+  await addMember(memberId, `0002${Date.now()}`)
+  try {
+    await adjustPoints(memberId, 10, 'start')
+    const base = request(8)
+    const three = { ...base, slots: [8, 12, 16].map((h, i) => ({ ...base.slots[0], startHour: h, endHour: h + 1, slotNo: i + 1 })) }
+    const withReward = { ...request(10), memberId, total: 10000, reward: { points: 10, percent: 15, maxOff: 25000, off: 1500 } }
+    for (const r of [three, withReward]) {
+      await clear()
+      const results = await Promise.all([holdSlots(r), holdSlots(r), holdSlots(r)])
+      assert.ok(results.every((x) => x.ok), JSON.stringify(results))
+    }
+  } finally {
+    await clear()
+    await db().delete(members).where(eq(members.id, memberId))
+  }
+})
+
 test('Confirm and Cancel at the same moment: a Cancelled Booking never keeps its time', async () => {
   for (let round = 0; round < 4; round++) {
     await clear()
@@ -99,5 +119,41 @@ test('Confirm as the customer changes their Basket: a Confirmed Booking is never
     const state = (await getBooking(id))!.booking.state
     assert.equal(state, a.ok ? 'requested' : 'cancelled')
     assert.deepEqual((await mine()).map((s) => [s.startHour, s.state]), a.ok ? [[10, 'confirmed']] : [[14, 'held']])
+  }
+})
+
+test('five Holds at once with the same Points: one is held, with its Reward', async () => {
+  const memberId = `live-test-reward-${Date.now()}`
+  await addMember(memberId, `0001${Date.now()}`)
+  try {
+    await adjustPoints(memberId, 10, 'start')
+    const reward = { points: 10, percent: 15, maxOff: 25000, off: 1500 }
+    const results = await Promise.all([8, 10, 12, 14, 16].map((h, i) => holdSlots({
+      ...request(h), slots: [{ space: (['infinity-room', 'audio-studio'] as const)[i % 2], day: DAY, startHour: h, endHour: h + 1, slotNo: 1 }],
+      memberId, reward, total: 10000,
+    })))
+    assert.deepEqual(results.map((r) => (r.ok ? 'held' : r.reason)).sort(), ['held', 'reward', 'reward', 'reward', 'reward'])
+    assert.deepEqual(await pointsOf(memberId).then(({ available, held }) => [available, held]), [0, 10])
+    assert.equal((await mine()).length, 1)
+  } finally {
+    await clear()
+    await db().delete(members).where(eq(members.id, memberId))
+  }
+})
+
+test('Confirm as the customer sends the Services alone: both are on record, or the Hold made way', async () => {
+  for (let round = 0; round < 6; round++) {
+    await clear()
+    const first = request(10)
+    const hold = await holdSlots(first)
+    assert.ok(hold.ok)
+    const send = () => createBooking({ source: 'basket', ref: newBookingRef(), memberId: null, phone: null, customerName: NAME, items: [], total: 0, replaces: [first.ref] })
+    const confirm = () => confirmBooking(hold.id)
+    const results = await Promise.all(round % 2 ? [confirm(), send()] : [send(), confirm()])
+    const confirmed = results.some((r) => r && 'ok' in r && r.ok)
+    assert.ok(results.some((r) => r && 'ref' in r))
+    assert.equal((await confirmedAmong([first.ref])).length, confirmed ? 1 : 0)
+    assert.equal((await getBooking(hold.id))!.booking.state, confirmed ? 'requested' : 'cancelled')
+    assert.equal((await mine()).filter((s) => s.state === 'confirmed').length, confirmed ? 1 : 0)
   }
 })

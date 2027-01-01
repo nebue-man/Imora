@@ -2,7 +2,7 @@
 // /admin, decided together so they always agree. session.ts decides when. Runs in the browser; the server
 // prices the Basket again itself (record.ts).
 import type { SlotTime } from '../calendar/rules.ts'
-import { rewardFor, rewardProgress, totalAfter, type MemberPoints, type PickedReward } from '../rewards/rules.ts'
+import { rewardFor, rewardLabel, rewardProgress, totalAfter, type MemberPoints, type PickedReward } from '../rewards/rules.ts'
 import { bookingMessage, type BasketLine, type ResolvedBasket } from '../services/basket.ts'
 import { newBookingRef } from './record.ts'
 import type { Contact } from './validate.ts'
@@ -59,6 +59,14 @@ export function prepareSend(
   }
 }
 
+/** What POST /api/bookings answers. */
+export type BasketAnswer =
+  | HoldAnswer
+  /** Services alone are on record. */
+  | { kind: 'saved' }
+  /** The same, but the owner had Confirmed what this Basket was sent as before, so that stays beside it. */
+  | { kind: 'apart' }
+
 type Post = (url: string, init: RequestInit) => Promise<Response>
 
 /** `replaces`: the references this Basket was sent under before it was changed. */
@@ -66,26 +74,43 @@ const postBooking = (send: BookingSend, post: Post, replaces: string[], contact?
   post('/api/bookings', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ref: send.ref, lines: send.lines, reward: send.levelId ?? undefined, ...contact, replaces: replaces.length ? replaces : undefined }),
+    body: JSON.stringify({
+      ref: send.ref,
+      lines: send.lines,
+      // What the customer saw, so nothing is held on other terms.
+      total: send.total,
+      terms: send.reward ? rewardLabel(send.reward) : undefined,
+      reward: send.levelId ?? undefined,
+      ...contact,
+      replaces: replaces.length ? replaces : undefined,
+    }),
     // Lets it finish even if this tab is left for WhatsApp.
     keepalive: true,
   })
 
-/** Saves a Booking without a Space for /admin. Never throws: false means it isn't on record. */
-export async function saveBooking(send: BookingSend, replaces: string[], post: Post): Promise<boolean> {
+/** Saves a Booking without a Space for /admin. Never throws: 'failed' means it isn't on record. */
+export async function saveBooking(send: BookingSend, replaces: string[], post: Post): Promise<'saved' | 'apart' | 'failed'> {
   try {
-    return (await postBooking(send, post, replaces)).ok
+    const response = await postBooking(send, post, replaces)
+    if (!response.ok) return 'failed'
+    // On record either way; only 'apart' comes with a body.
+    const answer = response.status === 204 ? null : await response.json().catch(() => null)
+    return answer?.kind === 'apart' ? 'apart' : 'saved'
   } catch {
-    return false
+    return 'failed'
   }
 }
 
-/** What POST /api/bookings answers when the Basket hires a Space. */
+/** The answer when the Basket hires a Space. */
 export type HoldAnswer =
   | { kind: 'held'; until: string }
   /** These lines (lineKey) can't be had any more. */
   | { kind: 'taken'; keys: string[] }
   | { kind: 'tooMany' }
+  /** The total isn't the one the customer saw. */
+  | { kind: 'prices' }
+  /** The picked Reward isn't on offer, or its Points are in use. */
+  | { kind: 'reward' }
   | { kind: 'details'; errors: Record<string, string> }
   /** The owner has Confirmed the Booking with this reference, so the Basket can't change it. */
   | { kind: 'confirmed'; ref: string }

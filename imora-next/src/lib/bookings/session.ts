@@ -16,6 +16,8 @@ export interface Outside {
   read: (key: string) => string | null
   /** Null removes it. */
   write: (key: string, value: string | null) => void
+  /** Brings the newest Prices; they arrive through basketIs. Never throws. */
+  refreshPrices: () => Promise<void>
   now: () => Date
   wait: (ms: number) => Promise<void>
 }
@@ -55,6 +57,8 @@ export interface SessionView {
   goneKeys: string[]
   /** References sent over WhatsApp that aren't on record. */
   unsaved: string[]
+  /** The Services just sent are on record beside a Booking that was Confirmed just before, and that stays. */
+  apart: boolean
 }
 
 /** The Booking held last, kept in the browser for reloads and other tabs. */
@@ -114,6 +118,8 @@ export function createBasketSession(outside: Outside) {
   let goneKeys: string[] = []
   /** Whether each reference sent from this page is on record. */
   let saves: Record<string, boolean> = {}
+  /** What the Basket was when it heard so ('' for empty); the next change takes the message away. */
+  let apartFrom: string | null = null
 
   const listeners = new Set<() => void>()
   let view = buildView()
@@ -169,6 +175,7 @@ export function createBasketSession(outside: Outside) {
       problem,
       goneKeys,
       unsaved: Object.keys(saves).filter((ref) => !saves[ref]),
+      apart: apartFrom !== null && apartFrom === (send?.ref ?? ''),
     }
   }
 
@@ -197,7 +204,7 @@ export function createBasketSession(outside: Outside) {
 
   async function fetchPoints(): Promise<MemberSummary | null> {
     try {
-      const res = await outside.fetch('/api/rewards', { cache: 'no-store' })
+      const res = await outside.fetch('/api/rewards', { cache: 'no-store', signal: AbortSignal.timeout(PATIENCE_MS) })
       return res.ok ? await res.json() : null
     } catch {
       return null // offline: keep what we last knew; the server checks the Points anyway
@@ -336,10 +343,16 @@ export function createBasketSession(outside: Outside) {
         if (own) keep({ send: markSent(own), standing: { state: 'confirmed', times } })
         checkHold()
       } else {
-        problem = answer
         // Refused means not on record, unless an earlier try was.
         if (answer.kind !== 'failed') setTried(triedBefore)
         if (answer.kind === 'taken') goneKeys = answer.keys
+        if (answer.kind === 'reward' && pickedId === mine.levelId) pickedId = null
+        if (answer.kind === 'reward' || answer.kind === 'prices') {
+          // The message goes with the new total, so that comes first.
+          const [fresh] = await Promise.all([fetchPoints(), outside.refreshPrices()])
+          if (fresh) points = fresh
+        }
+        problem = answer
       }
       busy = null
       changed()
@@ -357,7 +370,8 @@ export function createBasketSession(outside: Outside) {
         points = { ...points, available: points.available - mine.reward.points, held: points.held + mine.reward.points }
       }
       changed()
-      const saved = await saveBooking(mine, old, outside.fetch)
+      const result = await saveBooking(mine, old, outside.fetch)
+      const saved = result !== 'failed'
       // Once saved, always saved: a later try that fails, or an answer that arrives late, doesn't undo it.
       saves = { ...saves, [mine.ref]: saves[mine.ref] || saved }
       if (saved) {
@@ -365,6 +379,10 @@ export function createBasketSession(outside: Outside) {
         if (kept && kept.send.ref !== mine.ref) keep(null)
       }
       changed()
+      if (result === 'apart') {
+        apartFrom = send?.ref ?? ''
+        changed()
+      }
       await refreshPoints()
     },
 

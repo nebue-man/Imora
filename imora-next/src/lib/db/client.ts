@@ -23,6 +23,9 @@ export const isOverlap = (e: unknown) => errorCode(e) === '23P01'
 /** True for the guard in bookings/slots.ts that stops a transaction by dividing by zero. */
 export const isStoppedByGuard = (e: unknown) => errorCode(e) === '22012'
 
+/** True for the guard in points/ledger.ts that stops a transaction by taking the logarithm of zero. */
+export const isShortOfPoints = (e: unknown) => errorCode(e) === '2201E'
+
 /** Two clashing Slots saved at the same moment can wait on each other; Postgres then stops one, which this tries again. */
 export async function retryDeadlock<T>(run: () => Promise<T>): Promise<T> {
   for (let attempt = 1; ; attempt++) {

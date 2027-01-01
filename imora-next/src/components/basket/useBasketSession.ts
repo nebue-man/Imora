@@ -2,7 +2,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { createBasketSession, type Outside } from '@/lib/bookings/session'
 
-const browser: Outside = {
+const browser: Omit<Outside, 'refreshPrices'> = {
   fetch: (url, init) => fetch(url, init),
   read(key) {
     try {
@@ -24,8 +24,8 @@ const browser: Outside = {
 }
 
 /** The Basket session of this page (lib/bookings/session.ts), told what the browser notices by itself. */
-export function useBasketSession() {
-  const [session] = useState(() => createBasketSession(browser))
+export function useBasketSession(refreshPrices: Outside['refreshPrices']) {
+  const [session] = useState(() => createBasketSession({ ...browser, refreshPrices }))
   const view = useSyncExternalStore(session.subscribe, session.view, session.view)
 
   useEffect(() => {

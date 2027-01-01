@@ -8,7 +8,7 @@ import { db } from '../db/client.ts'
 import * as t from '../db/schema.ts'
 import type { ChangeResult } from '../bookings/rules.ts'
 import { closeStaleBookings } from '../bookings/stale.ts'
-import { checkReward, pointsText, rewardLabel, totalAfter } from '../rewards/rules.ts'
+import { checkReward, pointsText, rewardFor, rewardLabel, totalAfter, type PickedReward } from '../rewards/rules.ts'
 import type { Day } from '../services/types.ts'
 import { expiredAt, lastDayToUse } from './expiry.ts'
 
@@ -172,7 +172,7 @@ async function expirePoints(memberId: string): Promise<Day | null> {
  * Goes first in a batch that needs enough free Points. The next statement then
  * sees every earlier change, so two at the same moment can't use the same Points.
  */
-const lockMember = (memberId: string) =>
+export const lockMember = (memberId: string) =>
   db().select({ id: t.members.id }).from(t.members).where(eq(t.members.id, memberId)).for('no key update')
 
 /**
@@ -208,7 +208,22 @@ export async function adjustPoints(memberId: string, points: number, note: strin
   return rows.length > 0
 }
 
-/** Puts a Reward on a Requested Booking, for the Basket and for the Shop owner alike. Its Points are held from here on. */
+/**
+ * What a Reward level takes off a Booking that is about to be saved, or null if it isn't on
+ * offer or takes nothing off. Whether the Member has the Points is decided as it is saved (enoughPoints).
+ */
+export async function rewardForBasket(memberId: string, levelId: number, total: number): Promise<PickedReward | null> {
+  await bringUpToDate(memberId)
+  const [level] = await db().select().from(t.rewardLevels).where(eq(t.rewardLevels.id, levelId))
+  const reward = level ? rewardFor(level, total) : null
+  return reward && reward.off > 0 ? reward : null
+}
+
+/** Goes after lockMember and before saving a Booking with a Reward: stops the transaction (isShortOfPoints) if too few Points are free. */
+export const enoughPoints = (memberId: string, points: number) =>
+  db().execute(sql`select ln(case when ${availablePoints(memberId)} >= ${points}::int then 1 else 0 end)`)
+
+/** The Shop owner puts a Reward on a Requested Booking. Its Points are held from here on. */
 export async function applyRewardToBooking(bookingId: number, levelId: number): Promise<ChangeResult> {
   const d = db()
   const [[row], [level]] = await Promise.all([

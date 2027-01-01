@@ -82,6 +82,12 @@ export default function Basket() {
     </p>
   )
 
+  const apartNote = view.apart && (
+    <p className="bk-unsaved" role="status">
+      Your studio time is already confirmed, so it stays. We&rsquo;ve saved this as a separate booking.
+    </p>
+  )
+
   return (
     <>
       {(count > 0 || droppedNote > 0 || heldFoot) && (
@@ -121,7 +127,7 @@ export default function Basket() {
         ) : basket.items.length === 0 ? (
           <>
             <p className="bk-empty">Nothing here yet. Add services and packages, or pick a time in one of our studio Spaces.</p>
-            {(heldFoot || unsavedNote) && <div className="bk-foot">{heldFoot}{unsavedNote}</div>}
+            {(heldFoot || apartNote || unsavedNote) && <div className="bk-foot">{heldFoot}{apartNote}{unsavedNote}</div>}
           </>
         ) : (
           <>
@@ -207,6 +213,7 @@ export default function Basket() {
                   </p>
                 </>
               )}
+              {apartNote}
               {unsavedNote}
               {!isBooked && (
                 <button type="button" className="bk-clear" onClick={() => dispatch({ type: 'clear' })}>

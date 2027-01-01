@@ -60,7 +60,7 @@ Stage 3 needs migration 0006 in the same way. It adds the Postgres extension `bt
 
 Stage 4 needs migration 0007 in the same way. Done on the preview database 2026-12-28; the live one is still to do. How it works:
 - A Hold that ran out is marked `freed`, not deleted. Its Slot keeps its Space, day and hours, so it can still be Confirmed. The constraints can't look at the clock, so every transaction that takes time frees the lapsed Holds first.
-- When a customer changes a Basket they already sent, the new Booking replaces the old one, which is Cancelled. This also works after its Hold ran out. Once any of it is Confirmed, the Basket can't change it.
+- When a customer changes a Basket they already sent, the new Booking replaces the old one, which is Cancelled. This also works after its Hold ran out. Once any of it is Confirmed, the Basket can't change it. If the customer took the Space out and sends the Services just as the owner Confirms, the Services are saved as their own Booking beside it, and the Basket says so.
 - The Basket asks the server how its Hold stands (`/api/holds`), because the owner may have Confirmed or Cancelled it. The Booking reference is the proof; the answer has no name or number.
 - Moving a Booking's Slot keeps its Space and length, because the price was agreed for those. Confirm takes all Slots of a Booking or none.
 - A phone booking with a price also becomes a Booking, so the job can earn Points. Without a price it only keeps the time.

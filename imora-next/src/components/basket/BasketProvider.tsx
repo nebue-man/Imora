@@ -61,19 +61,29 @@ export function BasketProvider({ children }: { children: React.ReactNode }) {
   const [droppedNote, setDroppedNote] = useState(0)
   const [isOpen, setIsOpen] = useState(false)
   const pathname = usePathname()
+  // The server prices by its own day, so a wrong clock on this device must not count.
+  const clockOff = useRef(0)
+  const siteToday = useCallback(() => todayInColombo(new Date(Date.now() + clockOff.current)), [])
   const [today, setToday] = useState(() => todayInColombo())
   const [catalog, setCatalog] = useState<BasketCatalog | null>(null)
 
   // Fetch the live catalog on load and whenever the panel opens, so prices,
   // hidden items and Discounts are current.
-  const refreshCatalog = useCallback(async () => {
+  const refreshCatalog = useCallback(async (signal?: AbortSignal) => {
     try {
-      const res = await fetch('/api/catalog', { cache: 'no-store' })
-      if (res.ok) setCatalog(await res.json())
+      const res = await fetch('/api/catalog', { cache: 'no-store', signal })
+      if (!res.ok) return
+      const serverTime = Date.parse(res.headers.get('date') ?? '')
+      const fresh = await res.json()
+      if (serverTime) clockOff.current = serverTime - Date.now()
+      setToday(siteToday())
+      setCatalog(fresh)
     } catch {
       /* offline: keep the last catalog we had */
     }
-  }, [])
+  }, [siteToday])
+  /** For someone who is waiting for it, so not for long. */
+  const refreshPrices = useCallback(() => refreshCatalog(AbortSignal.timeout(10_000)), [refreshCatalog])
   useEffect(() => {
     refreshCatalog()
   }, [refreshCatalog])
@@ -84,13 +94,13 @@ export function BasketProvider({ children }: { children: React.ReactNode }) {
   // Re-check the date when the page changes, the panel opens, or the tab comes
   // back into view, so a Discount that ended overnight stops applying here too.
   useEffect(() => {
-    setToday(todayInColombo())
-  }, [pathname, isOpen])
+    setToday(siteToday())
+  }, [pathname, isOpen, siteToday])
   useEffect(() => {
-    const onVisible = () => document.visibilityState === 'visible' && setToday(todayInColombo())
+    const onVisible = () => document.visibilityState === 'visible' && setToday(siteToday())
     document.addEventListener('visibilitychange', onVisible)
     return () => document.removeEventListener('visibilitychange', onVisible)
-  }, [])
+  }, [siteToday])
 
   // Load the saved Basket once.
   useEffect(() => {
@@ -103,7 +113,7 @@ export function BasketProvider({ children }: { children: React.ReactNode }) {
   // empty the Basket.
   useEffect(() => {
     if (!loaded || !catalog) return
-    const resolved = resolveBasket(state.lines, catalog, todayInColombo())
+    const resolved = resolveBasket(state.lines, catalog, siteToday())
     if (resolved.dropped > 0) {
       setDroppedNote((n) => n + resolved.dropped)
       dispatch({ type: 'replace', lines: resolved.lines })
@@ -138,7 +148,7 @@ export function BasketProvider({ children }: { children: React.ReactNode }) {
   const close = useCallback(() => setIsOpen(false), [])
   const dismissDropped = useCallback(() => setDroppedNote(0), [])
 
-  const { session, view } = useBasketSession()
+  const { session, view } = useBasketSession(refreshPrices)
   // Before the page is drawn, so the Basket never shows its items with the wrong button.
   useLayoutEffect(() => {
     if (ready) session.basketIs(basket)

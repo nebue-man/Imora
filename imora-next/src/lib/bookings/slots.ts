@@ -6,9 +6,10 @@ import { freeLapsedHolds, JUST_TAKEN, saveSlot, studioTimes, whatIsThere } from 
 import { formatDay } from '../services/day.ts'
 import type { Slot, SlotDetails, SlotTime } from '../calendar/rules.ts'
 import { canBook, HOLD_HOURS, HOUR_MS, MAX_HOLDS } from '../calendar/times.ts'
-import { db, isOverlap, isStoppedByGuard, isUniqueViolation, retryDeadlock } from '../db/client.ts'
+import { db, isOverlap, isShortOfPoints, isStoppedByGuard, isUniqueViolation, retryDeadlock } from '../db/client.ts'
 import * as t from '../db/schema.ts'
-import { rewardFor, totalAfter } from '../rewards/rules.ts'
+import { enoughPoints, lockMember } from '../points/ledger.ts'
+import { rewardFor, totalAfter, type PickedReward } from '../rewards/rules.ts'
 import { newBookingRef, type BookingItem, type BookingSlot } from './record.ts'
 import { CHANGED, slotsStatus, slotStatus, type ChangeResult } from './rules.ts'
 import type { HoldStanding } from './send.ts'
@@ -19,18 +20,22 @@ export interface HoldRequest extends Contact {
   ref: string
   memberId: string | null
   items: BookingItem[]
+  /** Before the Reward. */
   total: number
+  /** For a Member. Its Points are held together with the Slots, or nothing is. */
+  reward?: PickedReward | null
   slots: BookingSlot[]
   /** What the same Basket was sent as before it was changed. Those Bookings make way for this one. */
   replaces: string[]
 }
 
 export type HoldResult =
-  /** `id` is null when this Booking was already on record. */
-  | { ok: true; id: number | null; heldUntil: Date }
+  | { ok: true; id: number; heldUntil: Date }
   /** Which Slots can't be had, by their number in the Booking. */
   | { ok: false; reason: 'taken'; slotNos: number[] }
   | { ok: false; reason: 'tooMany' }
+  /** The Member hasn't enough Points free for the Reward. */
+  | { ok: false; reason: 'reward' }
   /** The owner Confirmed this Booking, so it can't be changed or replaced from the Basket. */
   | { ok: false; reason: 'confirmed'; ref: string }
 
@@ -58,7 +63,8 @@ export const makeWay = (refs: string[], now: Date) => [
   freeSlotsOfCancelled(),
 ] as const
 
-const confirmedAmong = (refs: string[]) =>
+/** Which of these Bookings the owner has Confirmed. */
+export const confirmedAmong = (refs: string[]) =>
   db().select({ ref: t.bookings.ref }).from(t.bookings).where(and(inArray(t.bookings.ref, refs), exists(confirmedSlotOf())))
 
 /** Slots a visitor can't have now, including any that clash with another one in the same Booking. */
@@ -86,14 +92,14 @@ export async function holdStanding(ref: string, now = new Date()): Promise<HoldS
 }
 
 /** What a Booking already on record holds: the same Basket sent again, or an answer that got lost on the way. */
-async function heldAlready(ref: string, now: Date): Promise<HoldResult | null> {
+export async function heldAlready(ref: string, now = new Date()): Promise<HoldResult | null> {
   const [booking] = await db().select({ id: t.bookings.id }).from(t.bookings).where(eq(t.bookings.ref, ref))
   if (!booking) return null
   const slots = await slotsOfBookings([booking.id])
   const standing = await holdStanding(ref, now)
   if (standing.state === 'confirmed') return { ok: false, reason: 'confirmed', ref }
   if (standing.state !== 'held') return { ok: false, reason: 'taken', slotNos: slots.map((s) => s.slotNo!) }
-  return { ok: true, id: null, heldUntil: new Date(standing.until) }
+  return { ok: true, id: booking.id, heldUntil: new Date(standing.until) }
 }
 
 /**
@@ -114,10 +120,12 @@ export async function holdSlots(b: HoldRequest): Promise<HoldResult> {
 
   const heldUntil = new Date(now.getTime() + HOLD_HOURS * HOUR_MS)
   const d = db()
+  const pointsToHold = b.memberId && b.reward ? { memberId: b.memberId, points: b.reward.points } : null
   try {
     await retryDeadlock(() => d.batch([
       // One at a time per phone number, so Holds sent at the same moment are all counted.
       d.execute(sql`select pg_advisory_xact_lock(hashtext(${b.phone}))`),
+      ...(pointsToHold ? [lockMember(pointsToHold.memberId)] : []),
       freeLapsedHolds(now),
       ...makeWay(b.replaces, now),
       // Each of these divides by zero to stop the transaction (isStoppedByGuard): one of them was
@@ -125,20 +133,26 @@ export async function holdSlots(b: HoldRequest): Promise<HoldResult> {
       d.execute(sql`select 1 / (case when exists ${confirmedAmong(b.replaces)} then 0 else 1 end)`),
       d.execute(sql`select 1 / (case when count(*) + ${b.slots.length}::int <= ${MAX_HOLDS}::int then 1 else 0 end)
         from ${t.slots} where ${t.slots.state} = 'held' and ${t.slots.phone} = ${b.phone}`),
+      // After makeWay, which gives back the Points of the Bookings this one replaces.
+      ...(pointsToHold ? [enoughPoints(pointsToHold.memberId, pointsToHold.points)] : []),
       d.insert(t.bookings).values({
-        source: 'basket', ref: b.ref, memberId: b.memberId, phone: b.phone, customerName: b.name, items: b.items, total: b.total,
+        source: 'basket', ref: b.ref, memberId: b.memberId, phone: b.phone, customerName: b.name, items: b.items,
+        reward: b.reward ?? null, total: totalAfter(b.total, b.reward),
       }),
       d.insert(t.slots).values(b.slots.map((s) => ({
         ...s, state: 'held' as const, customerName: b.name, phone: b.phone, bookingId: bookingByRef(b.ref), expiresAt: heldUntil,
       }))),
     ]))
   } catch (e) {
+    // Sent twice at the same moment: the other one saved it, maybe with the last Points or within the limit.
+    const saved = isShortOfPoints(e) || isStoppedByGuard(e) || isUniqueViolation(e) ? await heldAlready(b.ref, now) : null
+    if (saved) return saved
+    if (isShortOfPoints(e)) return { ok: false, reason: 'reward' }
     if (isStoppedByGuard(e)) {
       const [justConfirmed] = await confirmedAmong(b.replaces)
       return justConfirmed ? { ok: false, reason: 'confirmed', ref: justConfirmed.ref } : { ok: false, reason: 'tooMany' }
     }
-    // Sent twice at the same moment: the other one saved it.
-    if (isUniqueViolation(e)) return (await heldAlready(b.ref, now)) ?? { ok: false, reason: 'taken', slotNos: [] }
+    if (isUniqueViolation(e)) return { ok: false, reason: 'taken', slotNos: [] }
     if (!isOverlap(e)) throw e
     const slotNos = await gone(b.slots, new Date(), old)
     return { ok: false, reason: 'taken', slotNos: slotNos.length ? slotNos : b.slots.map((s) => s.slotNo) }

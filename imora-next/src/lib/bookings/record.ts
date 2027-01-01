@@ -49,7 +49,8 @@ export interface BookingSlot extends SlotTime {
 export type BookingFromBasket =
   /** `keys` are the Basket lines the Slots come from, in the same order. */
   | { ok: true; items: BookingItem[]; total: number; slots: BookingSlot[]; keys: string[] }
-  | { ok: false; error: string }
+  /** `gone`: it was a Basket, but nothing in it is offered any more. */
+  | { ok: false; gone: boolean }
 
 /** More lines than any real Basket holds: refuse rather than price a flood. */
 export const MAX_LINES = 50
@@ -74,9 +75,9 @@ function asLines(input: unknown): BasketLine[] | null {
  */
 export function bookingFromBasket(input: unknown, catalog: BasketCatalog, today: Day): BookingFromBasket {
   const lines = asLines(input)
-  if (!lines) return { ok: false, error: 'That isn’t a Basket.' }
+  if (!lines) return { ok: false, gone: false }
   const basket = resolveBasket(lines, catalog, today)
-  if (basket.items.length === 0) return { ok: false, error: 'The Basket is empty.' }
+  if (basket.items.length === 0) return { ok: false, gone: lines.length > 0 }
   const hired = basket.items.filter((i) => i.slot)
   return {
     ok: true,

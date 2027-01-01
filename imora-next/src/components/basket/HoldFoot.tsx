@@ -13,6 +13,8 @@ const when = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric',
 const MESSAGE: Record<HoldProblem['kind'], string> = {
   taken: 'Someone just took one of your times. Pick another one above, then hold it.',
   tooMany: `One WhatsApp number can hold ${MAX_HOLDS} times at once. Remove one, or wait until we’ve confirmed the ones you have.`,
+  prices: 'Prices have changed. Check the new total, then hold your time.',
+  reward: 'That Reward can’t be used any more. Check the new total, then hold your time.',
   failed: 'We couldn’t reach our calendar, so we don’t know if your time is held. Check your connection and try again. It won’t be booked twice.',
   tooOften: 'That’s a lot of tries from your connection. Wait an hour, or message us on WhatsApp.',
   details: 'Check your name and number.',
