@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react'
 import Image from 'next/image'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import { NARROW, WIDE } from './screens'
 
 const FRAMES = [
   { src: '/photos/frame-1.jpg', alt: 'A couple holding hands on a garden path' },
@@ -28,37 +29,42 @@ export default function FramesInMotionSection() {
 
   useEffect(() => {
     gsap.registerPlugin(ScrollTrigger)
+    const mm = gsap.matchMedia()
     const ctx = gsap.context(() => {
       const sect = sectionRef.current
       const wheel = wheelRef.current
       if (!sect || !wheel) return
 
-      const isMobile = window.innerWidth < 900
-      const R = isMobile ? 700 : 980
-      const STEP = isMobile ? 13 : 9.4
       const cards = Array.from(wheel.querySelectorAll<HTMLElement>('.wcard'))
-      const SPAN = (cards.length - 1) * STEP
+      /** How far the wheel turns to each side so that every card passes. */
+      let reach = 0
+      const turn = (p: number) => { wheel.style.transform = `rotate(${reach - 2 * reach * p}deg)` }
 
-      cards.forEach((card, i) => {
-        const a = -SPAN / 2 + i * STEP
-        card.style.transform = `rotate(${a}deg) translateY(${-R}px) rotate(${-a * 0.82}deg)`
-      })
-
-      const FROM = SPAN / 2 + 26
-      const TO = -SPAN / 2 - 26
-
-      ScrollTrigger.create({
+      const trigger = ScrollTrigger.create({
         trigger: sect,
         start: 'top top',
         end: 'bottom bottom',
         scrub: 0.6,
         onUpdate(self) {
           const p = self.progress
-          wheel.style.transform = `rotate(${FROM + (TO - FROM) * p}deg)`
+          turn(p)
           if (t1Ref.current) t1Ref.current.style.transform = `translateX(${-p * 16}vw)`
           if (t2Ref.current) t2Ref.current.style.transform = `translateX(${p * 16}vw)`
         },
       })
+
+      /** Cards `step` degrees apart on a wheel with this radius. */
+      const place = (radius: number, step: number) => {
+        const span = (cards.length - 1) * step
+        cards.forEach((card, i) => {
+          const a = -span / 2 + i * step
+          card.style.transform = `rotate(${a}deg) translateY(${-radius}px) rotate(${-a * 0.82}deg)`
+        })
+        reach = span / 2 + 26
+        if (trigger.progress > 0) turn(trigger.progress)
+      }
+      mm.add(WIDE, () => place(980, 9.4))
+      mm.add(NARROW, () => place(700, 13))
 
       // mgrid figures fade up
       gsap.from('.mgrid figure', {
@@ -71,7 +77,7 @@ export default function FramesInMotionSection() {
       })
     })
 
-    return () => ctx.revert()
+    return () => { mm.revert(); ctx.revert() }
   }, [])
 
   return (

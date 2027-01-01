@@ -1,9 +1,11 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import Image from 'next/image'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import ProjectGallery, { type Project } from './ProjectGallery'
+import { WIDE } from './screens'
 
 // The owner's own photos. The first is the card and should be landscape; the gallery
 // shows them all in this order. The titles are kinds of work, named and ordered by the owner.
@@ -71,32 +73,31 @@ export default function HorizontalWorkSection() {
 
   useEffect(() => {
     gsap.registerPlugin(ScrollTrigger)
-    const ctx = gsap.context(() => {
-      const section = sectionRef.current
-      const inner = innerRef.current
-      if (!section || !inner) return
-
-      // Only pin on desktop (hwork-inner has width:max-content + height:100svh on desktop)
-      if (window.innerWidth < 768) return
-
-      const totalWidth = inner.scrollWidth
-      const viewportWidth = window.innerWidth
-
+    const section = sectionRef.current
+    const inner = innerRef.current
+    if (!section || !inner) return
+    const mm = gsap.matchMedia()
+    // Narrower than this the projects are stacked, so there is nothing to slide.
+    mm.add(WIDE, () => {
+      // Measured again on every refresh, so it follows the size of the window.
+      const distance = () => inner.scrollWidth - document.documentElement.clientWidth
       gsap.to(inner, {
-        x: -(totalWidth - viewportWidth),
+        x: () => -distance(),
         ease: 'none',
         scrollTrigger: {
           trigger: section,
           pin: true,
           scrub: 1,
           start: 'top top',
-          end: () => `+=${totalWidth - viewportWidth}`,
+          end: () => `+=${distance()}`,
           invalidateOnRefresh: true,
+          // The sections below it start later because of this one, so it is measured first, also when it is set up last.
+          refreshPriority: 1,
         },
       })
-    }, sectionRef)
+    })
 
-    return () => ctx.revert()
+    return () => mm.revert()
   }, [])
 
   return (
@@ -126,7 +127,8 @@ export default function HorizontalWorkSection() {
           </div>
         ))}
       </div>
-      {open && <ProjectGallery project={open} onClose={() => setOpen(null)} />}
+      {/* Outside the section: pinning moves that in the page, which would close an open project. */}
+      {open && createPortal(<ProjectGallery project={open} onClose={() => setOpen(null)} />, document.body)}
     </section>
   )
 }
