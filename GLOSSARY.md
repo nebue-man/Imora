@@ -23,6 +23,9 @@ _Avoid_: room, facility, area
 
 **Inclusion** — Something that comes with a Sub-service, Package, **Space** or **Studio package** but is never sold on its own, such as an online gallery. It has no Price.
 
+**Add-on** — Something extra a customer can ask for when they hire a **Space**, such as a studio assistant. It doesn't come with the hire, unlike an **Inclusion**. It is agreed on WhatsApp and isn't in the **Basket**.
+_Avoid_: extra, option
+
 **Package** — A named bundle of Sub-services that the shop owner puts together. A Package appears on one Service page but may contain Sub-services from other Services. Example: a wedding Package that includes a wedding film from Videography.
 
 **Price** — A fixed amount in Sri Lankan rupees (LKR). There are no "from" or estimated prices. Visitors see Prices for **Spaces** only; the price of a **Service** is agreed on WhatsApp, and the amounts kept for Services in the Admin are for the **Shop owner**.

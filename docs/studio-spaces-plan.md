@@ -29,6 +29,10 @@ Names, prices and inclusions from the owner, 2026-12-29. The page addresses keep
 | IMORA Resonance (`podcast-space`) | 5,000 | Creator: 3 hours, 12,000. Pro: 5 hours, 20,000. With cameras: Basic 1 hour 10,000, Creator 20,000, Pro 35,000 |
 | IMORA Chromatic (`color-wall`) | 3,000 | Creator: 2 hours, 5,500. Pro: 5 hours, 12,500. Full Day: 8 hours, 20,000 |
 
+## Add-ons
+
+The Infinity Wall Studio and IMORA Chromatic pages list Add-ons after "Hire it". The items and their prices are **placeholders** in `src/lib/spaces/addons.ts` until the owner gives the real list (asked for 2027-01-01). They aren't in the Basket or its total; customers ask on WhatsApp.
+
 ## Calendar rules
 
 - Open every day, 8 am to 8 pm, the same for all Spaces. The owner can change the hours and close single days.

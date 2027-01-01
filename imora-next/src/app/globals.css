@@ -889,6 +889,8 @@ footer{border-top:1px solid var(--line);padding:70px 0 40px;} /* taste-skill-ign
 .sp-subs{list-style:none;border-top:1px solid var(--line);}
 .sp-sub{display:flex;justify-content:space-between;align-items:flex-start;gap:30px;padding:28px 0;border-bottom:1px solid var(--line);}
 .sp-sub h3{font-family:'Inter',sans-serif;font-weight:400;font-size:21px;letter-spacing:-0.01em;margin-bottom:8px;}
+@media (min-width:901px){.sp-addons{display:grid;grid-template-columns:1fr 1fr;column-gap:60px;}}
+.sp-addons .sp-price{flex-shrink:0;font-size:18px;}
 .sp-incls{margin-top:8px;font-size:13px;color:var(--muted);}
 .sp-note{margin-top:28px;font-size:13px;color:var(--muted);}
 
